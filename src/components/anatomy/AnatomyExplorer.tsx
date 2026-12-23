@@ -548,26 +548,11 @@ export function AnatomyExplorer({ scenarios }: { scenarios: ClinicalScenario[] }
       clone.applyMatrix4(object.matrixWorld);
       group.add(clone);
     }
-    ctx.scene.add(group); ctx.isolationGroup = group;
+    ctx.scene.add(group);
+    ctx.isolationGroup = group;
   }, [isolated, selectedId, mode, names]);
 
-  const choose = (id: string, surfacePoint?: THREE.Vector3) => {
-    const ctx = sceneRef.current; const entry = ctx?.entries.get(id);
-    if (!ctx || !entry) return;
-    setSelectedId(id); setIsolated(false);
-    const match = regionForInternal(entry.name); setRegionId(match?.id ?? null);
-    entry.bounds.makeEmpty(); entry.objects.forEach((object) => entry.bounds.union(new THREE.Box3().setFromObject(object, true)));
-    const center = entry.bounds.getCenter(new THREE.Vector3());
-    entry.anchor = surfacePoint?.clone();
-    setLabel(null);
-    ctx.target.copy(center); ctx.controls.target.copy(center);
-    const extent = entry.bounds.getSize(new THREE.Vector3()).length();
-    const distance = Math.max(0.95, Math.min(2.4, extent * 4.5));
-    ctx.camera.position.copy(center).add(new THREE.Vector3(0, extent * 0.25, distance));
-    ctx.camera.lookAt(center);
-    ctx.controls.update();
-  };
-  const beforeIsolation = useRef<{ position: THREE.Vector3; target: THREE.Vector3 } | null>(null);
+  // Camera framing during isolation
   useEffect(() => {
     const ctx = sceneRef.current;
     if (!ctx) return;
