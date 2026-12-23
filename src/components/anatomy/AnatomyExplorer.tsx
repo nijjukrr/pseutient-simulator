@@ -180,135 +180,366 @@ export function AnatomyExplorer({ scenarios }: { scenarios: ClinicalScenario[] }
     renderer.setClearColor(0xf2f7fb);
     Object.assign(renderer.domElement.style, { width: '100%', height: '100%', display: 'block' });
     host.replaceChildren(renderer.domElement);
+
     const scene = new THREE.Scene();
     scene.add(new THREE.HemisphereLight(0xffffff, 0xa5b8c8, 2));
-    const key = new THREE.DirectionalLight(0xffffff, 2.2); key.position.set(2, 3, 4); scene.add(key);
-    const fill = new THREE.DirectionalLight(0xb5d8ec, 0.7); fill.position.set(-3, 2, -2); scene.add(fill);
+    const key = new THREE.DirectionalLight(0xffffff, 2.2);
+    key.position.set(2, 3, 4);
+    scene.add(key);
+    const fill = new THREE.DirectionalLight(0xb5d8ec, 0.7);
+    fill.position.set(-3, 2, -2);
+    scene.add(fill);
+
     const camera = new THREE.PerspectiveCamera(42, 1, 0.01, 30);
     camera.position.set(0, 1.08, 4.5);
     const controls = new OrbitControls(camera, renderer.domElement);
-    controls.enableDamping = true; controls.dampingFactor = 0.08;
-    controls.target.set(0, 0.92, 0); controls.minDistance = 0.25; controls.maxDistance = 8;
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.08;
+    controls.target.set(0, 0.92, 0);
+    controls.minDistance = 0.25;
+    controls.maxDistance = 8;
     controls.enablePan = true;
-    const atlas = new THREE.Group(); atlas.visible = modeRef.current === 'atlas'; scene.add(atlas);
+
+    // Cancel smooth camera lerp if the user interacts manually
+    const onControlStart = () => {
+      if (sceneRef.current) sceneRef.current.cameraGoal = null;
+    };
+    controls.addEventListener('start', onControlStart);
+
+    const atlas = new THREE.Group();
+    atlas.visible = modeRef.current === 'atlas';
+    scene.add(atlas);
     const entries = new Map<string, Entry>();
     const target = new THREE.Vector3(0, 0.92, 0);
-    const resize = () => { const w = host.clientWidth || 800, h = host.clientHeight || 620; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); };
-    const observer = new ResizeObserver(resize); observer.observe(host); resize();
+
+    const resize = () => {
+      const w = host.clientWidth || 800;
+      const h = host.clientHeight || 620;
+      renderer.setSize(w, h, false);
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+    };
+    const observer = new ResizeObserver(resize);
+    observer.observe(host);
+    resize();
+
     let frame = 0;
     const tick = () => {
       frame = requestAnimationFrame(tick);
+      const ctx = sceneRef.current;
+
+      // Smooth damped camera transition toward focused target
+      if (ctx?.cameraGoal) {
+        camera.position.lerp(ctx.cameraGoal.position, 0.12);
+        controls.target.lerp(ctx.cameraGoal.target, 0.12);
+        if (
+          camera.position.distanceTo(ctx.cameraGoal.position) < 0.015 &&
+          controls.target.distanceTo(ctx.cameraGoal.target) < 0.015
+        ) {
+          camera.position.copy(ctx.cameraGoal.position);
+          controls.target.copy(ctx.cameraGoal.target);
+          ctx.cameraGoal = null;
+        }
+      }
+
       controls.update();
       renderer.render(scene, camera);
-      const picked = sceneRef.current?.entries.get(selectedRef.current ?? '');
-      if (picked?.anchor && selectedRef.current && frame % 3 === 0) {
-        const center = picked.anchor.clone().project(camera);
-        if (center.z > -1 && center.z < 1) setLabel({ x: (center.x + 1) * 50, y: (1 - center.y) * 50 });
+
+      // Update world-anchored 3D locator pin every frame in TRUE PIXEL coordinates
+      if (ctx) {
+        const w = host.clientWidth || 800;
+        const h = host.clientHeight || 620;
+        let activeAnchor: THREE.Vector3 | null = null;
+        let activeText = '';
+        let activeId = '';
+        let activeSide = 'midline';
+
+        if (modeRef.current === 'atlas' && selectedRef.current) {
+          const picked = ctx.entries.get(selectedRef.current);
+          if (picked?.anchor) {
+            activeAnchor = picked.anchor;
+            activeText = picked.name;
+            activeId = picked.id;
+            activeSide = picked.side;
+          }
+        } else if (modeRef.current === 'external' && regionRef.current && ctx.externalAnchor) {
+          const r = SURFACE_REGIONS.find((item) => item.id === regionRef.current);
+          if (r) {
+            activeAnchor = ctx.externalAnchor;
+            activeText = r.name;
+            activeId = r.id;
+            activeSide = r.side;
+          }
+        }
+
+        if (activeAnchor) {
+          const projected = activeAnchor.clone().project(camera);
+          if (projected.z >= -1 && projected.z <= 1) {
+            const px = (projected.x + 1) * 0.5 * w;
+            const py = (1 - projected.y) * 0.5 * h;
+            setLabel({ x: px, y: py, w, h, text: activeText });
+            if (showDebugRef.current) {
+              setDebugInfo({
+                structureId: activeId,
+                anchorType: anchorTypeRef.current,
+                side: activeSide,
+                worldPos: `[${activeAnchor.x.toFixed(3)}, ${activeAnchor.y.toFixed(3)}, ${activeAnchor.z.toFixed(3)}]`,
+                screenPos: `[${Math.round(px)}px, ${Math.round(py)}px]`,
+                cameraPos: `[${camera.position.x.toFixed(2)}, ${camera.position.y.toFixed(2)}, ${camera.position.z.toFixed(2)}]`,
+              });
+            }
+          } else {
+            setLabel(null);
+          }
+        }
       }
     };
     tick();
+
     const cleanup = () => {
-      disposed = true; cancelAnimationFrame(frame); observer.disconnect(); controls.dispose();
-      scene.traverse((obj) => { if (obj instanceof THREE.Mesh) { obj.geometry.dispose(); const materials = Array.isArray(obj.material) ? obj.material : [obj.material]; materials.forEach((mat) => mat.dispose()); } });
-      renderer.dispose(); host.replaceChildren();
-    };
-    sceneRef.current = { scene, camera, controls, renderer, entries, atlas, external: null, isolationGroup: null, target, decal: null, cleanup };
-    const draco = new DRACOLoader(); draco.setDecoderPath('/models/atlas/');
-    const loader = new GLTFLoader(); loader.setDRACOLoader(draco);
-    Promise.allSettled(SYSTEMS.map(async (system) => {
-      const gltf = await loader.loadAsync(`${ATLAS}${system.id}.glb`);
-      if (disposed) return;
-      gltf.scene.traverse((obj) => {
-        if (!(obj instanceof THREE.Mesh)) return;
-        // The original atlas coordinates are shared across every system. Do not normalize meshes separately.
-        const anatomicalName = typeof obj.userData.za_name === 'string' ? obj.userData.za_name
-          : typeof obj.parent?.userData.za_name === 'string' ? obj.parent.userData.za_name
-          : obj.name.replaceAll('_', ' ');
-        if (!anatomicalName || /^\?+$/.test(anatomicalName)) return;
-        const displayName = anatomicalName.endsWith('.l') ? `Left ${anatomicalName.slice(0, -2)}` : anatomicalName.endsWith('.r') ? `Right ${anatomicalName.slice(0, -2)}` : anatomicalName;
-        const id = `${system.id}:${anatomicalName}`;
-        obj.userData.organId = id;
-        obj.userData.systemId = system.id;
-        obj.material = new THREE.MeshStandardMaterial({ color: system.color, roughness: 0.83, metalness: 0, side: THREE.DoubleSide });
-        obj.updateWorldMatrix(true, false);
-        const position = obj.geometry.getAttribute('position');
-        const bounds = new THREE.Box3().setFromBufferAttribute(position).applyMatrix4(obj.matrixWorld);
-        const existing = entries.get(id);
-        if (existing) { existing.objects.push(obj); existing.bounds.union(bounds); }
-        else entries.set(id, { id, name: displayName, system: system.id, objects: [obj], bounds });
+      disposed = true;
+      cancelAnimationFrame(frame);
+      observer.disconnect();
+      controls.removeEventListener('start', onControlStart);
+      controls.dispose();
+      scene.traverse((obj) => {
+        if (obj instanceof THREE.Mesh) {
+          obj.geometry.dispose();
+          const materials = Array.isArray(obj.material) ? obj.material : [obj.material];
+          materials.forEach((mat) => mat.dispose());
+        }
       });
-      atlas.add(gltf.scene);
-      setNames(Array.from(entries.values()).map(({ id, name, system: s }) => ({ id, name, system: s })).sort((a, b) => a.name.localeCompare(b.name)));
-    })).then((results) => {
+      renderer.dispose();
+      host.replaceChildren();
+    };
+
+    sceneRef.current = {
+      scene,
+      camera,
+      controls,
+      renderer,
+      entries,
+      atlas,
+      external: null,
+      isolationGroup: null,
+      target,
+      decal: null,
+      externalAnchor: null,
+      cameraGoal: null,
+      cleanup,
+    };
+
+    const draco = new DRACOLoader();
+    draco.setDecoderPath('/models/atlas/');
+    const loader = new GLTFLoader();
+    loader.setDRACOLoader(draco);
+
+    Promise.allSettled(
+      ATLAS_SOURCE_FILES.map(async (source) => {
+        const gltf = await loader.loadAsync(`${ATLAS}${source.id}.glb`);
+        if (disposed) return;
+        gltf.scene.traverse((obj) => {
+          if (!(obj instanceof THREE.Mesh)) return;
+          const anatomicalName =
+            typeof obj.userData.za_name === 'string'
+              ? obj.userData.za_name
+              : typeof obj.parent?.userData.za_name === 'string'
+                ? obj.parent.userData.za_name
+                : obj.name.replaceAll('_', ' ');
+          if (!anatomicalName || /^\?+$/.test(anatomicalName)) return;
+
+          const systemId = classifyAtlasSystem(source.id, anatomicalName);
+          const sysDef = INTERNAL_SYSTEMS.find((s) => s.id === systemId);
+          const displayName = formatDisplayName(anatomicalName);
+          const id = `${systemId}:${anatomicalName}`;
+          obj.userData.organId = id;
+          obj.userData.systemId = systemId;
+          obj.material = new THREE.MeshStandardMaterial({
+            color: sysDef?.color ?? source.color,
+            roughness: 0.83,
+            metalness: 0,
+            side: THREE.DoubleSide,
+          });
+          obj.updateWorldMatrix(true, false);
+          const position = obj.geometry.getAttribute('position');
+          const bounds = new THREE.Box3().setFromBufferAttribute(position).applyMatrix4(obj.matrixWorld);
+          const existing = entries.get(id);
+          if (existing) {
+            existing.objects.push(obj);
+            existing.bounds.union(bounds);
+          } else {
+            entries.set(id, {
+              id,
+              name: displayName,
+              system: systemId,
+              bodyRegion: inferBodyRegion(anatomicalName, systemId),
+              side: inferSide(anatomicalName),
+              aliases: getAliasesForName(displayName),
+              objects: [obj],
+              bounds,
+            });
+          }
+        });
+        atlas.add(gltf.scene);
+        setNames(
+          Array.from(entries.values())
+            .map(({ id, name, system, bodyRegion, side, aliases }) => ({
+              id,
+              name,
+              system,
+              bodyRegion,
+              side,
+              aliases,
+            }))
+            .sort((a, b) => a.name.localeCompare(b.name))
+        );
+      })
+    ).then((results) => {
       if (disposed) return;
-      const groups: { id: string; name: string; system: SystemId; members: string[] }[] = [
-        { id: 'heart', name: 'Heart', system: 'cardiovascular', members: ['Left atrium', 'Right atrium', 'Left ventricle', 'Right ventricle'] },
-        { id: 'left-lung', name: 'Left lung', system: 'visceral', members: ['Inferior lobe of left lung', 'Superior lobe of left lung'] },
-        { id: 'right-lung', name: 'Right lung', system: 'visceral', members: ['Inferior lobe of right lung', 'Middle lobe of right lung', 'Superior lobe of right lung'] },
+      // Add composite anatomical groups for major multi-mesh organs
+      const groups: { id: string; name: string; system: InternalSystemId; members: string[] }[] = [
+        {
+          id: 'heart',
+          name: 'Heart',
+          system: 'cardiovascular',
+          members: ['Left atrium', 'Right atrium', 'Left ventricle', 'Right ventricle'],
+        },
+        {
+          id: 'left-lung',
+          name: 'Left lung',
+          system: 'respiratory',
+          members: ['Inferior lobe of left lung', 'Superior lobe of left lung'],
+        },
+        {
+          id: 'right-lung',
+          name: 'Right lung',
+          system: 'respiratory',
+          members: ['Inferior lobe of right lung', 'Middle lobe of right lung', 'Superior lobe of right lung'],
+        },
       ];
       groups.forEach((group) => {
-        const members = group.members.map((name) => entries.get(`${group.system}:${name}`)).filter((entry): entry is Entry => Boolean(entry));
+        const members = group.members
+          .map((m) => entries.get(`${group.system}:${m}`))
+          .filter((entry): entry is Entry => Boolean(entry));
         if (members.length !== group.members.length) return;
-        const bounds = new THREE.Box3(); members.forEach((entry) => bounds.union(entry.bounds));
-        entries.set(`group:${group.id}`, { id: `group:${group.id}`, name: group.name, system: group.system, objects: members.flatMap((entry) => entry.objects), bounds });
+        const bounds = new THREE.Box3();
+        members.forEach((entry) => bounds.union(entry.bounds));
+        entries.set(`group:${group.id}`, {
+          id: `group:${group.id}`,
+          name: group.name,
+          system: group.system,
+          bodyRegion: 'upper_body',
+          side: inferSide(group.name),
+          aliases: getAliasesForName(group.name),
+          objects: members.flatMap((entry) => entry.objects),
+          bounds,
+        });
       });
-      setNames(Array.from(entries.values()).map(({ id, name, system }) => ({ id, name, system })).sort((a, b) => a.name.localeCompare(b.name)));
-      setStatus(results.some((result) => result.status === 'rejected') ? 'Some anatomy files could not load.' : 'Pending faculty validation');
+
+      setNames(
+        Array.from(entries.values())
+          .map(({ id, name, system, bodyRegion, side, aliases }) => ({
+            id,
+            name,
+            system,
+            bodyRegion,
+            side,
+            aliases,
+          }))
+          .sort((a, b) => a.name.localeCompare(b.name))
+      );
+      setStatus(
+        results.some((result) => result.status === 'rejected')
+          ? 'Some anatomy files could not load.'
+          : `${entries.size} selectable structures loaded · pending faculty validation`
+      );
     });
+
     const outside = new GLTFLoader();
-    outside.load(EXTERNAL[sex], (gltf) => {
-      if (disposed) return;
-      const body = gltf.scene;
-      const box = new THREE.Box3().setFromObject(body);
-      const height = box.max.y - box.min.y;
-      body.scale.setScalar(1.75 / height);
-      body.position.y = -box.min.y * body.scale.y;
-      body.visible = modeRef.current === 'external';
-      scene.add(body);
-      if (sceneRef.current) sceneRef.current.external = body;
-      setExternalReady((value) => value + 1);
-    }, undefined, () => { if (!disposed) setStatus('External model could not load.'); });
-    return () => { cleanup(); draco.dispose(); sceneRef.current = null; };
+    outside.load(
+      EXTERNAL[sex],
+      (gltf) => {
+        if (disposed) return;
+        const body = gltf.scene;
+        const box = new THREE.Box3().setFromObject(body);
+        const height = box.max.y - box.min.y;
+        body.scale.setScalar(1.75 / height);
+        body.position.y = -box.min.y * body.scale.y;
+        body.visible = modeRef.current === 'external';
+        scene.add(body);
+        if (sceneRef.current) sceneRef.current.external = body;
+        setExternalReady((value) => value + 1);
+      },
+      undefined,
+      () => {
+        if (!disposed) setStatus('External model could not load.');
+      }
+    );
+
+    return () => {
+      cleanup();
+      draco.dispose();
+      sceneRef.current = null;
+    };
   }, [sex]);
 
+  // Mode switching: preserve gender, separate views, clear stale pin labels
   useEffect(() => {
-    const ctx = sceneRef.current; if (!ctx) return;
-    ctx.atlas.visible = mode === 'atlas';
-    if (ctx.decal) ctx.decal.visible = false;
+    const ctx = sceneRef.current;
+    if (!ctx) return;
+    ctx.atlas.visible = mode === 'atlas' && !isolated;
+    if (ctx.decal) ctx.decal.visible = mode === 'external' && Boolean(regionId);
     if (ctx.external) ctx.external.visible = mode === 'external';
     const saved = cameraViews.current[mode];
-    if (saved) { ctx.camera.position.copy(saved.position); ctx.controls.target.copy(saved.target); }
-    else if (mode === 'atlas') { ctx.camera.position.set(0, 1.05, 4.2); ctx.controls.target.set(0, 0.92, 0); }
-    ctx.controls.update(); setLabel(null);
-  }, [mode]);
+    if (saved) {
+      ctx.cameraGoal = { position: saved.position.clone(), target: saved.target.clone() };
+    } else {
+      ctx.cameraGoal = {
+        position: new THREE.Vector3(0, 1.05, mode === 'atlas' ? 4.2 : 4.5),
+        target: new THREE.Vector3(0, 0.92, 0),
+      };
+    }
+    setLabel(null);
+  }, [mode, isolated, regionId]);
 
+  // Visibility, opacity, and highlight management for internal atlas meshes
   useEffect(() => {
-    const ctx = sceneRef.current; if (!ctx) return;
+    const ctx = sceneRef.current;
+    if (!ctx) return;
     const selectedObjects = new Set(ctx.entries.get(selectedId ?? '')?.objects ?? []);
     ctx.atlas.traverse((obj) => {
       if (obj instanceof THREE.Mesh) {
-        const system = obj.userData.systemId as SystemId | undefined;
+        const system = obj.userData.systemId as InternalSystemId | undefined;
+        const organId = obj.userData.organId as string | undefined;
         const picked = selectedObjects.has(obj);
-        obj.visible = isolated ? false : Boolean(system && enabled[system] && !picked);
+        const explicitlyHidden = organId ? hiddenIds.has(organId) : false;
+        obj.visible = isolated
+          ? false
+          : Boolean(system && enabled[system] && !explicitlyHidden && !picked);
         const mat = obj.material as THREE.MeshStandardMaterial;
         mat.transparent = !picked && (opacity < 100 || selectedId !== null);
-        mat.opacity = picked ? 1 : selectedId ? Math.min(opacity / 100, 0.12) : opacity / 100;
+        mat.opacity = picked ? 1 : selectedId ? Math.min(opacity / 100, 0.14) : opacity / 100;
         mat.depthWrite = !mat.transparent;
-        mat.emissive.setHex(picked ? 0x273e39 : 0x000000);
+        mat.emissive.setHex(picked ? 0x204d46 : 0x000000);
       }
     });
-  }, [enabled, opacity, selectedId, isolated, names]);
+  }, [enabled, hiddenIds, opacity, selectedId, isolated, names]);
 
+  // Isolation clone group so highlighted structure renders crisp & opaque above faded context
   useEffect(() => {
-    const ctx = sceneRef.current; if (!ctx) return;
+    const ctx = sceneRef.current;
+    if (!ctx) return;
     if (ctx.isolationGroup) {
       ctx.scene.remove(ctx.isolationGroup);
-      ctx.isolationGroup.traverse((obj) => { if (obj instanceof THREE.Mesh) (obj.material as THREE.Material).dispose(); });
+      ctx.isolationGroup.traverse((obj) => {
+        if (obj instanceof THREE.Mesh) (obj.material as THREE.Material).dispose();
+      });
       ctx.isolationGroup = null;
     }
     ctx.atlas.visible = mode === 'atlas' && !isolated;
     if (mode !== 'atlas') return;
-    const entry = ctx.entries.get(selectedId ?? ''); if (!entry) return;
+    const entry = ctx.entries.get(selectedId ?? '');
+    if (!entry) return;
     const group = new THREE.Group();
     for (const object of entry.objects) {
       if (!(object instanceof THREE.Mesh)) continue;
