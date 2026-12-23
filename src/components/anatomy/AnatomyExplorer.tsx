@@ -91,27 +91,88 @@ export function AnatomyExplorer({ scenarios }: { scenarios: ClinicalScenario[] }
   const [choices, setChoices] = useState<string[]>([]);
   const [leftOpen, setLeftOpen] = useState(true);
   const [rightOpen, setRightOpen] = useState(true);
-  const cameraViews = useRef<{ external?: { position: THREE.Vector3; target: THREE.Vector3 }; atlas?: { position: THREE.Vector3; target: THREE.Vector3 } }>({});
-  const selectedRef = useRef<string | null>(null);
-  const modeRef = useRef(mode);
-  modeRef.current = mode;
   const [isolated, setIsolated] = useState(false);
-  const [names, setNames] = useState<{ id: string; name: string; system: SystemId }[]>([]);
+  const [names, setNames] = useState<ListItem[]>([]);
   const [status, setStatus] = useState('Loading anatomy…');
   const [definitions, setDefinitions] = useState<Record<string, string>>({});
-  const [label, setLabel] = useState<{ x: number; y: number } | null>(null);
-  const selected = names.find((item) => item.id === selectedId);
-  const matches = useMemo(() => names.filter((item) => enabled[item.system] && item.name.toLowerCase().includes(query.toLowerCase())).slice(0, 100), [names, enabled, query]);
-  useEffect(() => { selectedRef.current = selectedId; }, [selectedId]);
-  useEffect(() => { fetch(`${ATLAS}definitions.json`).then((response) => response.ok ? response.json() : {}).then(setDefinitions).catch(() => setDefinitions({})); }, []);
+  const [label, setLabel] = useState<{ x: number; y: number; w: number; h: number; text: string } | null>(null);
+  const [showDebug, setShowDebug] = useState(false);
+  const [debugInfo, setDebugInfo] = useState<{
+    structureId: string;
+    anchorType: 'raycast' | 'curated' | 'surface';
+    side: string;
+    worldPos: string;
+    screenPos: string;
+    cameraPos: string;
+  } | null>(null);
 
+  const cameraViews = useRef<{
+    external?: { position: THREE.Vector3; target: THREE.Vector3 };
+    atlas?: { position: THREE.Vector3; target: THREE.Vector3 };
+  }>({});
+  const selectedRef = useRef<string | null>(null);
+  const regionRef = useRef<string | null>(null);
+  const modeRef = useRef(mode);
+  const sexRef = useRef(sex);
+  const showDebugRef = useRef(showDebug);
+  const anchorTypeRef = useRef<'raycast' | 'curated' | 'surface'>('curated');
+  const beforeIsolation = useRef<{ position: THREE.Vector3; target: THREE.Vector3 } | null>(null);
+
+  modeRef.current = mode;
+  sexRef.current = sex;
+  showDebugRef.current = showDebug;
+  useEffect(() => {
+    selectedRef.current = selectedId;
+  }, [selectedId]);
+  useEffect(() => {
+    regionRef.current = regionId;
+  }, [regionId]);
+
+  useEffect(() => {
+    fetch(`${ATLAS}definitions.json`)
+      .then((response) => (response.ok ? response.json() : {}))
+      .then(setDefinitions)
+      .catch(() => setDefinitions({}));
+  }, []);
+
+  const selected = useMemo(
+    () => names.find((item) => item.id === selectedId) ?? null,
+    [names, selectedId]
+  );
+  const selectedRegion = useMemo(
+    () => SURFACE_REGIONS.find((r) => r.id === regionId) ?? null,
+    [regionId]
+  );
+
+  const filteredExternal = useMemo(
+    () => SURFACE_REGIONS.filter((region) => matchesAnatomyQuery(region, query)),
+    [query]
+  );
+
+  const filteredInternalBySystem = useMemo(() => {
+    const map = new Map<InternalSystemId, ListItem[]>();
+    for (const sys of INTERNAL_SYSTEMS) map.set(sys.id, []);
+    for (const item of names) {
+      if (matchesAnatomyQuery(item, query)) {
+        map.get(item.system)?.push(item);
+      }
+    }
+    return map;
+  }, [names, query]);
+
+  // Initialize Three.js scene, Draco GLTF atlas, and external body GLB
   useEffect(() => {
     const host = mount.current;
     if (!host) return;
     let disposed = false;
     let renderer: THREE.WebGLRenderer;
-    try { renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false }); }
-    catch { setStatus('WebGL is unavailable on this device.'); return; }
+    try {
+      renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
+    } catch {
+      setStatus('WebGL is unavailable on this device.');
+      return;
+    }
+
     renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 1.75));
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
