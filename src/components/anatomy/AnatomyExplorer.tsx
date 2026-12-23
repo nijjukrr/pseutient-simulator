@@ -4,30 +4,84 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { DecalGeometry } from 'three/addons/geometries/DecalGeometry.js';
+import { ChevronDown, ChevronRight, Eye, EyeOff, RotateCcw, Search } from 'lucide-react';
 import type { ClinicalScenario } from '../../types/domain';
+import {
+  ATLAS_SOURCE_FILES,
+  BODY_REGION_LABELS,
+  classifyAtlasSystem,
+  formatDisplayName,
+  getAliasesForName,
+  inferBodyRegion,
+  inferSide,
+  INTERNAL_SYSTEMS,
+  matchesAnatomyQuery,
+  type AnatomicalSide,
+  type BodyRegionId,
+  type InternalSystemId,
+} from './anatomyRegistry';
 import { regionForInternal, surfaceCandidates, SURFACE_REGIONS } from './surfaceMapping';
 
-type SystemId = 'visceral' | 'cardiovascular' | 'nervous' | 'skeletal' | 'muscular' | 'joints' | 'lymphatic';
-type Entry = { id: string; name: string; system: SystemId; objects: THREE.Object3D[]; bounds: THREE.Box3; anchor?: THREE.Vector3 };
-const SYSTEMS: { id: SystemId; label: string; color: number }[] = [
-  { id: 'visceral', label: 'Organs and respiratory', color: 0xb86b63 },
-  { id: 'cardiovascular', label: 'Cardiovascular', color: 0xb8444a },
-  { id: 'nervous', label: 'Nervous', color: 0xc69b69 },
-  { id: 'skeletal', label: 'Skeleton', color: 0xe5d8c5 },
-  { id: 'muscular', label: 'Muscles', color: 0xa75f55 },
-  { id: 'joints', label: 'Joints and ligaments', color: 0xd5baa0 },
-  { id: 'lymphatic', label: 'Lymphatic', color: 0x8fae96 },
-];
+type Entry = {
+  id: string;
+  name: string;
+  system: InternalSystemId;
+  bodyRegion: BodyRegionId;
+  side: AnatomicalSide;
+  aliases: string[];
+  objects: THREE.Object3D[];
+  bounds: THREE.Box3;
+  anchor?: THREE.Vector3;
+};
+
+type ListItem = {
+  id: string;
+  name: string;
+  system: InternalSystemId;
+  bodyRegion: BodyRegionId;
+  side: AnatomicalSide;
+  aliases: string[];
+};
+
 const EXTERNAL = { Male: '/models/anatomy-male.glb', Female: '/models/anatomy-female.glb' };
 const ATLAS = '/models/atlas/';
 
+const DEFAULT_ENABLED: Record<InternalSystemId, boolean> = INTERNAL_SYSTEMS.reduce(
+  (acc, sys) => ({ ...acc, [sys.id]: sys.defaultVisible }),
+  {} as Record<InternalSystemId, boolean>
+);
+
+const BODY_REGION_ORDER: BodyRegionId[] = ['head_face', 'neck_throat', 'upper_body', 'lower_body'];
+
 export function AnatomyExplorer({ scenarios }: { scenarios: ClinicalScenario[] }) {
   const mount = useRef<HTMLDivElement>(null);
-  const sceneRef = useRef<{ scene: THREE.Scene; camera: THREE.PerspectiveCamera; controls: OrbitControls; renderer: THREE.WebGLRenderer; entries: Map<string, Entry>; atlas: THREE.Group; external: THREE.Object3D | null; isolationGroup: THREE.Group | null; target: THREE.Vector3; decal: THREE.Mesh | null; cleanup: () => void } | null>(null);
+  const sceneRef = useRef<{
+    scene: THREE.Scene;
+    camera: THREE.PerspectiveCamera;
+    controls: OrbitControls;
+    renderer: THREE.WebGLRenderer;
+    entries: Map<string, Entry>;
+    atlas: THREE.Group;
+    external: THREE.Object3D | null;
+    isolationGroup: THREE.Group | null;
+    target: THREE.Vector3;
+    decal: THREE.Mesh | null;
+    externalAnchor: THREE.Vector3 | null;
+    cameraGoal: { position: THREE.Vector3; target: THREE.Vector3 } | null;
+    cleanup: () => void;
+  } | null>(null);
+
   const [mode, setMode] = useState<'external' | 'atlas'>('external');
   const [sex, setSex] = useState<'Male' | 'Female'>('Female');
   const [scenarioId, setScenarioId] = useState(scenarios[0]?.id ?? '');
-  const [enabled, setEnabled] = useState<Record<SystemId, boolean>>({ visceral: true, cardiovascular: true, nervous: false, skeletal: true, muscular: false, joints: false, lymphatic: false });
+  const [enabled, setEnabled] = useState<Record<InternalSystemId, boolean>>(DEFAULT_ENABLED);
+  const [hiddenIds, setHiddenIds] = useState<Set<string>>(() => new Set());
+  const [expandedSystems, setExpandedSystems] = useState<Set<InternalSystemId>>(
+    () => new Set(['respiratory', 'cardiovascular', 'digestive'])
+  );
+  const [expandedRegions, setExpandedRegions] = useState<Set<BodyRegionId>>(
+    () => new Set(['head_face', 'neck_throat', 'upper_body', 'lower_body'])
+  );
   const [opacity, setOpacity] = useState(100);
   const [query, setQuery] = useState('');
   const [selectedId, setSelectedId] = useState<string | null>(null);
