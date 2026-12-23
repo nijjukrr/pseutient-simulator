@@ -3,7 +3,9 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { DecalGeometry } from 'three/addons/geometries/DecalGeometry.js';
 import type { ClinicalScenario } from '../../types/domain';
+import { regionForInternal, surfaceCandidates, SURFACE_REGIONS } from './surfaceMapping';
 
 type SystemId = 'visceral' | 'cardiovascular' | 'nervous' | 'skeletal' | 'muscular' | 'joints' | 'lymphatic';
 type Entry = { id: string; name: string; system: SystemId; objects: THREE.Object3D[]; bounds: THREE.Box3; anchor?: THREE.Vector3 };
@@ -21,7 +23,7 @@ const ATLAS = '/models/atlas/';
 
 export function AnatomyExplorer({ scenarios }: { scenarios: ClinicalScenario[] }) {
   const mount = useRef<HTMLDivElement>(null);
-  const sceneRef = useRef<{ scene: THREE.Scene; camera: THREE.PerspectiveCamera; controls: OrbitControls; renderer: THREE.WebGLRenderer; entries: Map<string, Entry>; atlas: THREE.Group; external: THREE.Object3D | null; target: THREE.Vector3; cleanup: () => void } | null>(null);
+  const sceneRef = useRef<{ scene: THREE.Scene; camera: THREE.PerspectiveCamera; controls: OrbitControls; renderer: THREE.WebGLRenderer; entries: Map<string, Entry>; atlas: THREE.Group; external: THREE.Object3D | null; target: THREE.Vector3; decal: THREE.Mesh | null; cleanup: () => void } | null>(null);
   const [mode, setMode] = useState<'external' | 'atlas'>('external');
   const [sex, setSex] = useState<'Male' | 'Female'>('Female');
   const [scenarioId, setScenarioId] = useState(scenarios[0]?.id ?? '');
@@ -29,6 +31,11 @@ export function AnatomyExplorer({ scenarios }: { scenarios: ClinicalScenario[] }
   const [opacity, setOpacity] = useState(100);
   const [query, setQuery] = useState('');
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [regionId, setRegionId] = useState<string | null>(null);
+  const [hoverRegion, setHoverRegion] = useState<string | null>(null);
+  const [externalReady, setExternalReady] = useState(0);
+  const [choices, setChoices] = useState<string[]>([]);
+  const cameraViews = useRef<{ external?: { position: THREE.Vector3; target: THREE.Vector3 }; atlas?: { position: THREE.Vector3; target: THREE.Vector3 } }>({});
   const selectedRef = useRef<string | null>(null);
   const modeRef = useRef(mode);
   modeRef.current = mode;
@@ -88,7 +95,7 @@ export function AnatomyExplorer({ scenarios }: { scenarios: ClinicalScenario[] }
       scene.traverse((obj) => { if (obj instanceof THREE.Mesh) { obj.geometry.dispose(); const materials = Array.isArray(obj.material) ? obj.material : [obj.material]; materials.forEach((mat) => mat.dispose()); } });
       renderer.dispose(); host.replaceChildren();
     };
-    sceneRef.current = { scene, camera, controls, renderer, entries, atlas, external: null, target, cleanup };
+    sceneRef.current = { scene, camera, controls, renderer, entries, atlas, external: null, target, decal: null, cleanup };
     const draco = new DRACOLoader(); draco.setDecoderPath('/models/atlas/');
     const loader = new GLTFLoader(); loader.setDRACOLoader(draco);
     Promise.allSettled(SYSTEMS.map(async (system) => {
@@ -142,6 +149,7 @@ export function AnatomyExplorer({ scenarios }: { scenarios: ClinicalScenario[] }
       body.visible = modeRef.current === 'external';
       scene.add(body);
       if (sceneRef.current) sceneRef.current.external = body;
+      setExternalReady((value) => value + 1);
     }, undefined, () => { if (!disposed) setStatus('External model could not load.'); });
     return () => { cleanup(); draco.dispose(); sceneRef.current = null; };
   }, [sex]);
@@ -150,8 +158,10 @@ export function AnatomyExplorer({ scenarios }: { scenarios: ClinicalScenario[] }
     const ctx = sceneRef.current; if (!ctx) return;
     ctx.atlas.visible = mode === 'atlas';
     if (ctx.external) ctx.external.visible = mode === 'external';
-    if (mode === 'atlas') { ctx.camera.position.set(0, 1.05, 4.2); ctx.target.set(0, 0.92, 0); ctx.controls.target.copy(ctx.target); }
-    setSelectedId(null); setIsolated(false); setLabel(null);
+    const saved = cameraViews.current[mode];
+    if (saved) { ctx.camera.position.copy(saved.position); ctx.controls.target.copy(saved.target); }
+    else if (mode === 'atlas') { ctx.camera.position.set(0, 1.05, 4.2); ctx.controls.target.set(0, 0.92, 0); }
+    ctx.controls.update(); setLabel(null);
   }, [mode]);
 
   useEffect(() => {
@@ -174,7 +184,8 @@ export function AnatomyExplorer({ scenarios }: { scenarios: ClinicalScenario[] }
   const choose = (id: string, surfacePoint?: THREE.Vector3) => {
     const ctx = sceneRef.current; const entry = ctx?.entries.get(id);
     if (!ctx || !entry) return;
-    setMode('atlas'); setSelectedId(id); setIsolated(false);
+    setSelectedId(id); setIsolated(false);
+    const match = regionForInternal(entry.name); if (match) setRegionId(match.id);
     entry.bounds.makeEmpty(); entry.objects.forEach((object) => entry.bounds.union(new THREE.Box3().setFromObject(object, true)));
     const center = entry.bounds.getCenter(new THREE.Vector3());
     entry.anchor = surfacePoint?.clone();
@@ -186,7 +197,7 @@ export function AnatomyExplorer({ scenarios }: { scenarios: ClinicalScenario[] }
     ctx.camera.lookAt(center);
     ctx.controls.update();
   };
-  const reset = () => { const ctx = sceneRef.current; if (!ctx) return; setSelectedId(null); setIsolated(false); setOpacity(100); setEnabled({ visceral: true, cardiovascular: true, nervous: false, skeletal: true, muscular: false, joints: false, lymphatic: false }); ctx.target.set(0, 0.92, 0); ctx.controls.target.copy(ctx.target); ctx.camera.position.set(0, 1.05, 4.5); };
+  const reset = () => { const ctx = sceneRef.current; if (!ctx) return; setSelectedId(null); setRegionId(null); setChoices([]); setIsolated(false); setOpacity(100); setEnabled({ visceral: true, cardiovascular: true, nervous: false, skeletal: true, muscular: false, joints: false, lymphatic: false }); ctx.target.set(0, 0.92, 0); ctx.controls.target.copy(ctx.target); ctx.camera.position.set(0, 1.05, 4.5); };
   const viewFrom = (side: 'Front' | 'Back' | 'Left' | 'Right') => {
     const ctx = sceneRef.current; if (!ctx) return;
     const distance = Math.max(1.4, ctx.camera.position.distanceTo(ctx.controls.target));
@@ -194,8 +205,60 @@ export function AnatomyExplorer({ scenarios }: { scenarios: ClinicalScenario[] }
     ctx.camera.position.copy(ctx.controls.target).add(new THREE.Vector3(offset[0], offset[1], offset[2]));
     ctx.controls.update();
   };
+  const switchMode = (next: 'external' | 'atlas') => {
+    const ctx = sceneRef.current;
+    if (ctx && next !== mode) cameraViews.current[mode] = { position: ctx.camera.position.clone(), target: ctx.controls.target.clone() };
+    setMode(next);
+  };
+  const selectRegion = (id: string) => {
+    setRegionId(id); setChoices([]);
+    const region = SURFACE_REGIONS.find((item) => item.id === id);
+    const entry = region?.internal.map((name) => Array.from(sceneRef.current?.entries.values() ?? []).find((candidate) => candidate.name.toLowerCase() === name.toLowerCase())).find(Boolean);
+    if (entry) { setSelectedId(entry.id); setEnabled((current) => ({ ...current, [entry.system]: true })); }
+  };
+  const surfaceHit = (event: React.MouseEvent<HTMLDivElement>) => {
+    const ctx = sceneRef.current; if (!ctx?.external) return null;
+    const rect = ctx.renderer.domElement.getBoundingClientRect();
+    const ray = new THREE.Raycaster();
+    ray.setFromCamera(new THREE.Vector2(((event.clientX - rect.left) / rect.width) * 2 - 1, -((event.clientY - rect.top) / rect.height) * 2 + 1), ctx.camera);
+    const hit = ray.intersectObject(ctx.external, true).find((item) => item.object instanceof THREE.Mesh);
+    if (!hit) return null;
+    const box = new THREE.Box3().setFromObject(ctx.external);
+    const x = (hit.point.x - box.min.x) / (box.max.x - box.min.x);
+    const y = (hit.point.y - box.min.y) / (box.max.y - box.min.y);
+    const view = ctx.camera.position.z >= ctx.controls.target.z ? 'front' : 'back';
+    return { hit, candidates: surfaceCandidates(x, y, view) };
+  };
+  const placeDecal = (hit: THREE.Intersection) => {
+    const ctx = sceneRef.current; if (!ctx || !(hit.object instanceof THREE.Mesh)) return;
+    if (ctx.decal) { ctx.scene.remove(ctx.decal); ctx.decal.geometry.dispose(); (ctx.decal.material as THREE.Material).dispose(); }
+    const normal = hit.face?.normal.clone().transformDirection(hit.object.matrixWorld) ?? new THREE.Vector3(0, 0, 1);
+    const orientation = new THREE.Euler().setFromQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), normal));
+    const decal = new THREE.Mesh(new DecalGeometry(hit.object, hit.point, orientation, new THREE.Vector3(0.16, 0.16, 0.04)), new THREE.MeshBasicMaterial({ color: 0x0d9488, transparent: true, opacity: 0.48, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4 }));
+    ctx.scene.add(decal); ctx.decal = decal;
+  };
+  // A reverse lookup uses a ray cast onto the actual skin mesh; the decal never floats in space.
+  const projectRegion = (id: string) => {
+    const ctx = sceneRef.current; const region = SURFACE_REGIONS.find((item) => item.id === id);
+    if (!ctx?.external || !region) return;
+    const box = new THREE.Box3().setFromObject(ctx.external);
+    const x = box.min.x + (region.x[0] + region.x[1]) * 0.5 * (box.max.x - box.min.x);
+    const y = box.min.y + (region.y[0] + region.y[1]) * 0.5 * (box.max.y - box.min.y);
+    const origin = new THREE.Vector3(x, y, region.view === 'front' ? box.max.z + 1 : box.min.z - 1);
+    const direction = new THREE.Vector3(0, 0, region.view === 'front' ? -1 : 1);
+    const hit = new THREE.Raycaster(origin, direction).intersectObject(ctx.external, true).find((item) => item.object instanceof THREE.Mesh);
+    if (hit) placeDecal(hit);
+  };
+  useEffect(() => { if (mode === 'external' && regionId && externalReady) projectRegion(regionId); }, [mode, regionId, externalReady]);
   const pickAt = (event: React.MouseEvent<HTMLDivElement>) => {
-    const ctx = sceneRef.current; if (!ctx || mode !== 'atlas') return;
+    const ctx = sceneRef.current; if (!ctx) return;
+    if (mode === 'external') {
+      const picked = surfaceHit(event); if (!picked || !picked.candidates.length) return;
+      placeDecal(picked.hit);
+      if (picked.candidates.length === 1) selectRegion(picked.candidates[0].id);
+      else setChoices(picked.candidates.map((item) => item.id));
+      return;
+    }
     const rect = ctx.renderer.domElement.getBoundingClientRect();
     const point = new THREE.Vector2(((event.clientX - rect.left) / rect.width) * 2 - 1, -((event.clientY - rect.top) / rect.height) * 2 + 1);
     const ray = new THREE.Raycaster(); ray.setFromCamera(point, ctx.camera);
@@ -207,18 +270,19 @@ export function AnatomyExplorer({ scenarios }: { scenarios: ClinicalScenario[] }
   return <section className="space-y-3">
     <header className="flex flex-wrap items-center justify-between gap-3"><div><h1 className="text-xl font-bold text-slate-900">Anatomy Explorer</h1><p className="text-xs text-slate-600">Registered 3D reference atlas · educational use · pending faculty validation</p></div>
       <select aria-label="Clinical scenario" value={scenarioId} onChange={(event) => { const next = scenarios.find((item) => item.id === event.target.value); setScenarioId(event.target.value); if (next?.patient.sex === 'Male' || next?.patient.sex === 'Female') setSex(next.patient.sex); }} className="rounded-lg border border-slate-300 p-2 text-xs">{scenarios.map((item) => <option key={item.id} value={item.id}>{item.patient.name} — {item.title}</option>)}</select></header>
-    <div className="flex flex-wrap gap-2"><button onClick={() => setMode('external')} className={`rounded-lg px-3 py-2 text-xs ${mode === 'external' ? 'bg-blue-700 text-white' : 'bg-white border'}`}>External body</button><button onClick={() => setMode('atlas')} className={`rounded-lg px-3 py-2 text-xs ${mode === 'atlas' ? 'bg-blue-700 text-white' : 'bg-white border'}`}>Internal anatomy</button>
+    <div className="flex flex-wrap gap-2"><button onClick={() => switchMode('external')} className={`rounded-lg px-3 py-2 text-xs ${mode === 'external' ? 'bg-blue-700 text-white' : 'bg-white border'}`}>External View</button><button onClick={() => switchMode('atlas')} className={`rounded-lg px-3 py-2 text-xs ${mode === 'atlas' ? 'bg-blue-700 text-white' : 'bg-white border'}`}>Internal View</button>
       {mode === 'external' && <select aria-label="External body model" value={sex} onChange={(event) => setSex(event.target.value as 'Male' | 'Female')} className="rounded-lg border p-2 text-xs"><option>Female</option><option>Male</option></select>}
       <button onClick={reset} className="rounded-lg border bg-white px-3 py-2 text-xs">Reset view</button>{(['Front', 'Back', 'Left', 'Right'] as const).map((side) => <button key={side} onClick={() => viewFrom(side)} className="rounded-lg border bg-white px-3 py-2 text-xs">{side}</button>)}<button onClick={() => mount.current?.parentElement?.requestFullscreen()} className="rounded-lg border bg-white px-3 py-2 text-xs">Fullscreen</button><span className="self-center text-xs text-slate-500">Drag rotate · wheel zoom · right drag pan · click select</span></div>
     <div className="grid gap-3 lg:grid-cols-[220px_minmax(0,1fr)_230px]">
       <aside className="rounded-xl border bg-white p-3 space-y-3"><h2 className="text-sm font-bold">Structures</h2><input aria-label="Search structures" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search anatomy" className="w-full rounded border p-2 text-xs" />
         {SYSTEMS.map((system) => <label key={system.id} className="flex items-center gap-2 text-xs"><input type="checkbox" checked={enabled[system.id]} onChange={(event) => setEnabled({ ...enabled, [system.id]: event.target.checked })} />{system.label}</label>)}
         <label className="block text-xs">Other structures opacity {opacity}%<input type="range" min="10" max="100" value={opacity} onChange={(event) => setOpacity(Number(event.target.value))} className="w-full" /></label>
-        <div className="max-h-72 overflow-auto space-y-1">{matches.map((item) => <button key={item.id} onClick={() => choose(item.id)} className={`block w-full rounded px-2 py-1 text-left text-xs hover:bg-blue-50 ${selectedId === item.id ? 'bg-blue-100 text-blue-800' : ''}`}>{item.name}</button>)}</div>
+        <div className="max-h-72 overflow-auto space-y-1">{matches.map((item) => <button key={item.id} onClick={() => { if (mode === 'external') switchMode('atlas'); choose(item.id); }} className={`block w-full rounded px-2 py-1 text-left text-xs hover:bg-blue-50 ${selectedId === item.id ? 'bg-blue-100 text-blue-800' : ''}`}>{item.name}</button>)}</div>
       </aside>
-      <div onClick={pickAt} className="relative h-[620px] overflow-hidden rounded-xl border bg-slate-100"><div ref={mount} className="h-full w-full" />{selected && label && mode === 'atlas' && <><svg className="pointer-events-none absolute inset-0 h-full w-full" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><line x1={label.x} y1={label.y} x2={Math.min(80, Math.max(2, label.x + 4))} y2={Math.min(90, Math.max(2, label.y - 4))} stroke="#0f766e" strokeWidth="0.35" /><circle cx={label.x} cy={label.y} r="0.7" fill="#0f766e" /></svg><div className="pointer-events-none absolute rounded bg-slate-900/90 px-2 py-1 text-xs text-white" style={{ left: `${Math.min(80, Math.max(2, label.x + 4))}%`, top: `${Math.min(90, Math.max(2, label.y - 4))}%` }}>{selected.name}</div></>}</div>
+      <div onClick={pickAt} onPointerMove={(event) => { if (mode === 'external') setHoverRegion(surfaceHit(event)?.candidates.map((item) => item.name).join(' / ') || null); }} className={`relative h-[620px] overflow-hidden rounded-xl border bg-slate-100 ${mode === 'external' && hoverRegion ? 'cursor-pointer' : ''}`}><div ref={mount} className="h-full w-full" />{mode === 'external' && hoverRegion && <span className="pointer-events-none absolute left-3 top-3 rounded bg-slate-900/85 px-2 py-1 text-xs text-white">{hoverRegion}</span>}{choices.length > 0 && mode === 'external' && <div className="absolute bottom-3 left-3 rounded-lg border bg-white p-2 shadow"><p className="text-xs font-semibold">Choose a structure</p>{choices.map((id) => <button key={id} onClick={(event) => { event.stopPropagation(); selectRegion(id); }} className="block p-1 text-xs text-blue-700">{SURFACE_REGIONS.find((item) => item.id === id)?.name}</button>)}</div>}{selected && label && mode === 'atlas' && <><svg className="pointer-events-none absolute inset-0 h-full w-full" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><line x1={label.x} y1={label.y} x2={Math.min(80, Math.max(2, label.x + 4))} y2={Math.min(90, Math.max(2, label.y - 4))} stroke="#0f766e" strokeWidth="0.35" /><circle cx={label.x} cy={label.y} r="0.7" fill="#0f766e" /></svg><div className="pointer-events-none absolute rounded bg-slate-900/90 px-2 py-1 text-xs text-white" style={{ left: `${Math.min(80, Math.max(2, label.x + 4))}%`, top: `${Math.min(90, Math.max(2, label.y - 4))}%` }}>{selected.name}</div></>}</div>
       <aside className="rounded-xl border bg-white p-3 space-y-3"><h2 className="text-sm font-bold">Structure details</h2><p className="text-xs text-slate-600">{status}</p>{mode === 'atlas' && <p className="text-xs text-amber-800">Adult male atlas. External models are separate assets and are not anatomically registered to this atlas. Some included meshes have non-commercial license terms.</p>}
-        {selected && mode === 'atlas' ? <><h3 className="font-semibold text-slate-900">{selected.name}</h3><p className="text-xs text-slate-600">{SYSTEMS.find((system) => system.id === selected.system)?.label}</p><button onClick={() => setIsolated(!isolated)} className="rounded-lg border px-3 py-2 text-xs">{isolated ? 'Restore anatomy' : 'Isolate structure'}</button>{definitions[selected.name] && <p className="max-h-44 overflow-auto text-xs leading-relaxed text-slate-700">{definitions[selected.name]}</p>}<p className="text-xs text-slate-500">Case: {scenario?.title}. Atlas geometry is reference anatomy, not a patient-specific finding.</p></> : <p className="text-xs text-slate-500">Select a visible mesh or search for a structure.</p>}
+        {mode === 'external' && regionId && <><h3 className="font-semibold">{SURFACE_REGIONS.find((item) => item.id === regionId)?.name}</h3><p className="text-xs text-slate-600">Teaching surface projection; examination points may differ.</p><button onClick={() => switchMode('atlas')} className="rounded-lg border px-3 py-2 text-xs">View Internal Organ</button></>}
+        {selected && mode === 'atlas' ? <><h3 className="font-semibold text-slate-900">{selected.name}</h3><p className="text-xs text-slate-600">{SYSTEMS.find((system) => system.id === selected.system)?.label}</p><button onClick={() => setIsolated(!isolated)} className="rounded-lg border px-3 py-2 text-xs">{isolated ? 'Restore anatomy' : 'Isolate structure'}</button>{regionId && <button onClick={() => switchMode('external')} className="rounded-lg border px-3 py-2 text-xs">View External Location</button>}{definitions[selected.name] && <p className="max-h-44 overflow-auto text-xs leading-relaxed text-slate-700">{definitions[selected.name]}</p>}<p className="text-xs text-slate-500">Case: {scenario?.title}. Atlas geometry is reference anatomy, not a patient-specific finding.</p></> : !regionId && <p className="text-xs text-slate-500">Select a visible mesh or search for a structure.</p>}
         <a href="https://github.com/Z-Anatomy/Models-of-human-anatomy" className="text-xs text-blue-700 underline" target="_blank" rel="noreferrer">Z-Anatomy source and attribution</a></aside>
     </div>
   </section>;
