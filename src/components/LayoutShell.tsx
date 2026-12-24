@@ -17,6 +17,7 @@ import {
   Stethoscope,
 } from 'lucide-react';
 import type { User } from '../types/domain';
+import './dashboardExperience.css';
 
 export type AppRoute =
   | 'dashboard'
@@ -87,8 +88,8 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({
   };
 
   const renderNavSection = (title: string, items: NavItem[]) => (
-    <div className="mb-6">
-      <p className="px-3 mb-2 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+    <div className="mb-7">
+      <p className="px-3 mb-3 text-[10px] font-bold uppercase tracking-[0.18em] text-slate-400">
         {title}
       </p>
       <ul className="space-y-1">
@@ -105,13 +106,13 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({
               <button
                 type="button"
                 onClick={() => handleNav(item.id)}
-                className={`w-full flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium transition-colors cursor-pointer ${
+                className={`app-nav-item w-full flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors cursor-pointer ${
                   isActive
-                    ? 'bg-[#EFF6FF] text-[#1D4ED8]'
-                    : 'text-slate-700 hover:bg-slate-100 hover:text-slate-900'
+                    ? 'app-nav-active'
+                    : 'text-slate-500 hover:bg-slate-100 hover:text-slate-900'
                 }`}
               >
-                <Icon className={`h-4 w-4 shrink-0 ${isActive ? 'text-[#1D4ED8]' : 'text-slate-500'}`} />
+                <Icon className="h-[18px] w-[18px] shrink-0" />
                 <span>{item.label}</span>
               </button>
             </li>
@@ -122,15 +123,15 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({
   );
 
   const sidebarContent = (
-    <div className="flex flex-col h-full bg-white border-r border-slate-200">
-      <div className="px-4 py-4 border-b border-slate-200 flex items-center justify-between">
+    <div className="app-sidebar flex flex-col h-full">
+      <div className="px-6 py-6 flex items-center justify-between">
         <div className="flex items-center gap-2.5">
-          <div className="h-8 w-8 rounded-lg bg-[#1D4ED8] text-white flex items-center justify-center">
-            <Stethoscope className="h-4 w-4" />
+          <div className="app-brand-icon h-10 w-10 rounded-xl text-white flex items-center justify-center">
+            <Stethoscope className="h-5 w-5" />
           </div>
           <div>
-            <p className="text-sm font-bold text-[#0F172A] leading-tight">Pseutient</p>
-            <p className="text-[11px] text-[#0891B2] font-medium">
+            <p className="text-base font-bold text-[#12262a] leading-tight tracking-tight">Pseutient<span className="text-[#eaa995]">.</span></p>
+            <p className="text-[10px] text-[#559485] font-bold uppercase tracking-[0.12em]">
               {user.role === 'faculty' ? 'Faculty Portal' : 'Student Portal'}
             </p>
           </div>
@@ -145,12 +146,12 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({
         </button>
       </div>
 
-      <nav className="flex-1 overflow-y-auto px-3 py-4" aria-label="Main navigation">
+      <nav className="flex-1 overflow-y-auto px-4 py-6" aria-label="Main navigation">
         {renderNavSection(user.role === 'faculty' ? 'Faculty' : 'Clinical Training', primaryNav)}
         {renderNavSection('XR Experiences', XR_NAV)}
       </nav>
 
-      <div className="p-3 border-t border-slate-200 bg-slate-50/70">
+      <div className="app-sidebar-footer p-4 border-t border-slate-200/70">
         <div className="px-2 py-1.5 mb-2">
           <p className="text-xs font-semibold text-slate-900 truncate">{user.name}</p>
           <p className="text-[11px] text-slate-500 truncate">{user.email}</p>
@@ -168,9 +169,9 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({
   );
 
   return (
-    <div className="min-h-screen flex bg-[#F8FAFC]">
+    <div className="app-shell min-h-screen flex">
       {/* Desktop sidebar */}
-      <aside className="hidden lg:block w-64 shrink-0 sticky top-0 h-screen">
+      <aside className="hidden lg:block w-[252px] shrink-0 sticky top-0 h-screen">
         {sidebarContent}
       </aside>
 
@@ -188,7 +189,7 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({
 
       {/* Main content area */}
       <div className="flex-1 flex flex-col min-w-0">
-        <header className="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-slate-200 px-4 sm:px-6 py-3 flex items-center justify-between gap-3">
+        <header className="app-topbar sticky top-0 z-30 px-4 sm:px-8 py-4 flex items-center justify-between gap-3">
           <div className="flex items-center gap-3">
             <button
               type="button"
@@ -199,8 +200,8 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({
               <Menu className="h-5 w-5" />
             </button>
             <div className="flex items-center gap-2">
-              <span className="inline-flex items-center rounded-full bg-[#EFF6FF] border border-blue-200 px-2.5 py-0.5 text-xs font-medium text-[#1D4ED8]">
-                Demo Mode · Local Storage
+              <span className="app-mode-badge inline-flex items-center rounded-full px-3 py-1 text-[11px] font-bold tracking-wide">
+                <span className="mr-2 h-1.5 w-1.5 rounded-full bg-emerald-500" /> LIVE LEARNING DEMO
               </span>
               <span className="hidden sm:inline text-xs text-slate-500">
                 Educational simulation only — not for clinical diagnosis
@@ -213,7 +214,7 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({
           </div>
         </header>
 
-        <main className="flex-1 p-4 sm:p-6 max-w-7xl w-full mx-auto">{children}</main>
+        <main className="flex-1 p-4 sm:p-8 max-w-[1500px] w-full mx-auto">{children}</main>
       </div>
     </div>
   );

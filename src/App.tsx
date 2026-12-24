@@ -4,7 +4,7 @@ import { LayoutShell, type AppRoute } from './components/LayoutShell';
 import { LoginView } from './components/LoginView';
 import { AssessmentReportView } from './components/student/AssessmentReportView';
 import { ConsultationWorkspace } from './components/student/ConsultationWorkspace';
-import { StudentDashboard } from './components/student/StudentDashboard';
+import { StudentDashboardHome as StudentDashboard } from './components/student/StudentDashboardHome';
 import {
   CasesListView,
   PerformanceView,
@@ -13,11 +13,11 @@ import {
 } from './components/student/StudentViews';
 import {
   CaseManagementView,
-  FacultyDashboard,
   FacultySettingsView,
   FacultySimulationsView,
   FacultyStudentsView,
 } from './components/faculty/FacultyViews';
+import { FacultyDashboardHome as FacultyDashboard } from './components/faculty/FacultyDashboardHome';
 import {
   ARDemonstrationView,
   Patient3DView,
