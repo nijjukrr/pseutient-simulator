@@ -1,0 +1,18 @@
+// A classic worker keeps the synchronous MediaPipe hand pass off the UI thread.
+let task;
+self.onmessage=async ({data})=>{
+ const {bitmap,stamp}=data;
+ try{
+  if(!bitmap){
+   const vision=await import(data.base+'/vision_bundle.mjs');
+   const files=await vision.FilesetResolver.forVisionTasks(data.base+'/wasm');
+   task=await vision.HandLandmarker.createFromOptions(files,{
+    ...data.options,runningMode:'VIDEO',baseOptions:{delegate:'CPU',modelAssetBuffer:data.bytes}
+   });
+   self.postMessage({ready:true});return
+  }
+  const result=task.detectForVideo(bitmap,stamp);
+  self.postMessage({stamp,landmarks:result.landmarks,handedness:result.handedness||result.handednesses})
+ }catch(error){self.postMessage({failed:String(error)})}
+ finally{bitmap?.close()}
+}

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { ErrorBoundary } from './components/ErrorBoundary';
+import { MirrorView } from './components/xr/MirrorView';
 import { LayoutShell, type AppRoute } from './components/LayoutShell';
 import { LoginView } from './components/LoginView';
 import { AssessmentReportView } from './components/student/AssessmentReportView';
@@ -293,6 +294,7 @@ function AppContent() {
 
       {/* XR ROUTES */}
       {route === 'xr-3d' && <Patient3DView scenarios={scenarios} />}
+      {route === 'xr-mirror' && <MirrorView />}
       {route === 'xr-ar' && <ARDemonstrationView scenarios={scenarios} />}
       {route === 'xr-vr' && <VRDemonstrationView scenarios={scenarios} />}
     </LayoutShell>
