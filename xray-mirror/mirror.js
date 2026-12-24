@@ -4,11 +4,11 @@ import geometryUrl from './anatomy.bin?url';
 import handCode from './hands.worker.txt?raw';
 const $=id=>document.getElementById(id),stage=$("stage"),video=$("video");
 let meshBytes;
-const BASE={skull:true,brain:true,muscles:true,eyes:true,outline:true,hands:true,style:'xray',bright:.59,real:.7,feather:.17,
+const BASE={skull:true,brain:true,muscles:true,eyes:true,outline:true,hands:true,body:true,style:'xray',bright:.59,real:.7,feather:.17,
  reveal:'whole',cut:.5,showdata:false,fs:1,fw:1,fh:1,fd:1,fx:0,fy:0,fz:0,labels:false};
 let S={...BASE},soft=false,source='demo',paused=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 let manual=null, lastMove=0, lensPos=null, reflow=true, userCam='',loaded=false;
-const layerNames=['skull','brain','muscles','eyes','outline','hands'],LAYERS=layerNames;
+const layerNames=['skull','brain','muscles','eyes','outline','hands','body'],LAYERS=layerNames;
 const sliders=[
  ['bright','Brightness',.3,2.2,.01],['real','Real image',0,1,.01],['feather','Soft edges',0,1,.01],
  ['fs','Overall size',.7,1.4,.005],['fw','Width',.8,1.25,.005],['fh','Height',.8,1.25,.005],
@@ -41,7 +41,7 @@ for(const name of layerNames)$('L_'+name).onchange=e=>{S[name]=e.target.checked;
 for(const k of ['labels','showdata'])$(k).onchange=e=>{S[k]=e.target.checked;syncUI()};
 $('all').onclick=()=>{for(const k of layerNames)S[k]=true;syncUI()};
 for(const b of $('style').children)b.onclick=()=>{S.style=b.dataset.style;syncUI();applyStyle()};
-function reveal(name){manual=null;lensPos=null;S.reveal=name;S.cut=name==='lens'?.52:.5;syncUI();hint()}
+function reveal(name){manual=null;lensPos=null;S.reveal=name;S.cut=name==='lens'?.28:.5;syncUI();hint()}
 for(const b of $('views').children)b.onclick=()=>reveal(b.dataset.view);
 $('cut').oninput=()=>{S.cut=Number($('cut').value);reflow=true};
 function fit(size){Object.assign(S,{fs:size,fw:1,fh:1,fd:1,fx:0,fy:0,fz:0});syncUI()}
@@ -105,7 +105,7 @@ class SoftwareRenderer{
     }
    }
   }
-  if(scene===handScene){
+  if(scene===handScene || scene===headScene){
    let p=this.pix,b=this.im.data;
    for(let i=0;i<p.length;i+=4){let a=Math.min(1,p[i+3]);if(a<=0){b[i+3]=0;continue}
     let q=255/a;b[i]=p[i]*q;b[i+1]=p[i+1]*q;b[i+2]=p[i+2]*q;b[i+3]=a*255}
@@ -161,8 +161,8 @@ class SoftwareRenderer{
 }
 function makeRenderer(){
  try{
-  const canvas=$('gl'),context=canvas.getContext('webgl2',{alpha:true,antialias:true});
-  if(context)return new THREE.WebGLRenderer({canvas,context,alpha:true,antialias:true})
+  const canvas=$('gl'),context=canvas.getContext('webgl2',{alpha:true,antialias:true,preserveDrawingBuffer:true});
+  if(context)return new THREE.WebGLRenderer({canvas,context,alpha:true,antialias:true,preserveDrawingBuffer:true})
  }catch(e){console.warn('Using software rendering',e)}
  return new SoftwareRenderer()
 }
@@ -461,7 +461,7 @@ function resize() {
     cam.aspect = W / H; cam.updateProjectionMatrix(); baseProj = cam.projectionMatrix.clone();
     ortho.right = W; ortho.top = H; ortho.updateProjectionMatrix();
   }
-  for (const id of ["shade", "hud"]) { const c = $(id); c.width = W; c.height = H; }
+  for (const id of ["shade", "headLayer", "hud"]) { const c = $(id); c.width = W; c.height = H; }
 }
 new ResizeObserver(resize).observe(stage);
 
@@ -565,7 +565,7 @@ function applyLayers() {
   const share = (source==="demo"?1.29:.89) / (0.4 + 0.6 * Math.max(1, heavy));        // several glowing layers at once would wash out to white
   for (const k in meshes) {
     const { mesh, layer } = meshes[k], u = mesh.material.uniforms;
-    mesh.visible = layer === "veil" ? (S.skull||S.brain||S.muscles||S.eyes||S.outline) : !!S[layer];
+    mesh.visible = layer === "veil" ? (S.skull||S.brain||S.muscles||S.eyes) : layer === "outline" ? (source === "demo" && S.outline) : !!S[layer];
     // x-ray light adds up, so layers with many overlapping surfaces get a lower share
     u.uGain.value = (S.style === "solid" && k !== "outline") ? Math.min(1.25, 0.6 + 0.4 * S.bright) : S.bright * (XRAY_GAIN[k] || 1) * (layer === "outline" ? 1 : share);
     u.uOpacity.value = layer === "veil" ? 1 - Math.sqrt(S.real) : 1;
@@ -717,6 +717,34 @@ function drawLabels(g,lens){
 let frameNo=0,headSplit=0;
 let frames=0,fps=0,fpsAt=0,dataAt=0;
 
+const FACE_OVAL=[10,338,297,332,284,251,389,356,454,323,361,288,397,365,379,378,400,377,152,148,176,149,150,136,172,58,132,93,234,127,162,21,54,103,67,109];
+const BODY_BONES=[[11,12],[11,13],[13,15],[12,14],[14,16],[11,23],[12,24],[23,24],[23,25],[25,27],[24,26],[26,28],[27,29],[29,31],[28,30],[30,32]];
+function faceContourPath(g,lms,mirrored=false,scale=1){
+ const pts=FACE_OVAL.map(i=>lms?.[i]).filter(p=>p&&Number.isFinite(p.x+p.y)&&p.x>=0&&p.x<=1&&p.y>=0&&p.y<=1);
+ if(pts.length<32)return false;
+ const mx=pts.reduce((s,p)=>s+p.x,0)/pts.length,my=pts.reduce((s,p)=>s+p.y,0)/pts.length;
+ g.beginPath();pts.forEach((p,i)=>{const x=(mirrored?1-(mx+(p.x-mx)*scale):mx+(p.x-mx)*scale)*W,y=(my+(p.y-my)*scale)*H;i?g.lineTo(x,y):g.moveTo(x,y)});g.closePath();return true
+}
+function drawBodyGuide(g,pose){
+ if(!S.body||source==='demo'||!pose)return;
+ const usable=p=>p&&p.x>=0&&p.x<=1&&p.y>=0&&p.y<=1&&(p.visibility??1)>.55;
+ const xy=p=>({x:(1-p.x)*W,y:p.y*H});
+ function bones(color,width){
+  g.beginPath();for(const [a,b] of BODY_BONES){if(!usable(pose[a])||!usable(pose[b]))continue;const p=xy(pose[a]),q=xy(pose[b]);g.moveTo(p.x,p.y);g.lineTo(q.x,q.y)}
+  g.strokeStyle=color;g.lineWidth=width;g.lineCap='round';g.lineJoin='round';g.stroke()
+ }
+ bones('rgba(6,29,42,.88)',12);bones('rgba(230,249,244,.83)',7);bones('rgba(77,205,221,.75)',1.2);
+ if([11,12,23,24].every(i=>usable(pose[i]))){
+  const s=[xy(pose[11]),xy(pose[12])],h=[xy(pose[23]),xy(pose[24])],cx=(s[0].x+s[1].x)/2,top=(s[0].y+s[1].y)/2,bottom=(h[0].y+h[1].y)/2,reach=Math.abs(s[0].x-s[1].x)*.46;
+  if(bottom>top&&reach>8){
+   for(const [color,width] of [['rgba(6,29,42,.88)',7],['rgba(230,249,244,.88)',3.5]]){
+    g.beginPath();g.moveTo(cx,top+5);g.lineTo(cx,top+(bottom-top)*.64);
+    for(let i=0;i<5;i++){const y=top+(bottom-top)*(.18+i*.1),r=reach*(.9-i*.055);for(const side of [-1,1]){g.moveTo(cx,y);g.bezierCurveTo(cx+side*r*.3,y+8,cx+side*r*.8,y+12,cx+side*r,y-3)}}
+    g.moveTo(h[0].x,h[0].y);g.quadraticCurveTo(cx,bottom+(bottom-top)*.15,h[1].x,h[1].y);g.strokeStyle=color;g.lineWidth=width;g.stroke()
+   }
+  }
+ }
+}
 function renderFrame(now, faceLms, hands, sides) {
   // hands
   const sg = $("shade").getContext("2d"); sg.clearRect(0, 0, W, H);
@@ -757,12 +785,25 @@ function renderFrame(now, faceLms, hands, sides) {
   }
   renderer.clear();
   renderer.render(headScene, cam);
-  renderer.clearDepth();
+  const headCanvas=$('headLayer'),hg=headCanvas.getContext('2d');
+  hg.clearRect(0,0,W,H);
+  if(source==='demo'||faceLms?.length>=455){
+   hg.save();
+   const outlined=source==='demo'||faceContourPath(hg,faceLms,false,1.025);
+   if(source!=='demo'&&outlined)hg.clip();
+   if(outlined)hg.drawImage(surface,0,0,W,H);
+   hg.restore()
+  }
+  renderer.clear();
   renderer.render(handScene, ortho);
 
   // heads-up layer: lens ring, and the tracking points when switched on
   const g = $("hud").getContext("2d"); g.clearRect(0, 0, W, H);
   if (lens) { g.strokeStyle = "rgba(127,209,255,.8)"; g.lineWidth = 1; g.beginPath(); g.arc(lens.x, lens.y, lens.r, 0, 6.3); g.stroke(); }
+  drawBodyGuide(g,bodyPoints);
+  if(source!=='demo'&&S.outline&&S.reveal==='whole'&&faceContourPath(g,faceLms,true)){
+   g.strokeStyle='rgba(133,231,255,.88)';g.lineWidth=2;g.shadowColor='#6ed5ff';g.shadowBlur=8;g.stroke();g.shadowBlur=0
+  }
   drawEyes(g,faceLms,lens);
   if (S.labels) drawLabels(g, lens);
   if (S.showdata) {
@@ -780,7 +821,7 @@ function renderFrame(now, faceLms, hands, sides) {
       if (head.found) {
         const eu = new THREE.Euler().setFromQuaternion(head.quat, "YXZ"), deg = r => (r * 57.2958).toFixed(0) + "°";
         rows.push(["face", (source==="demo"?"simulated, ":"tracked, ") + (faceLms ? faceLms.length : 0) + " points"],
-                  
+
                   ["turn / nod / tilt", deg(eu.y) + " / " + deg(eu.x) + " / " + deg(eu.z)],
                   ["jaw open", head.jaw.toFixed(2)],
                   ["screen fit", "scale " + head.fitS.toFixed(3) + ", shift " + head.fitX.toFixed(3) + ", " + head.fitY.toFixed(3)]);
@@ -797,9 +838,9 @@ function renderFrame(now, faceLms, hands, sides) {
 
 
 let lastStatus=-Infinity;
-let nonce=0,faceTracker=null,handTracker=null,stream=null,objectURL=null,handCount=0,missingAt=0;
+let nonce=0,faceTracker=null,handTracker=null,poseTracker=null,bodyPoints=null,stream=null,objectURL=null,handCount=0,missingAt=0;
 let lastTime=-1,lastDraw=-Infinity,lastHands=-Infinity,lastFace=-Infinity,retained=[],sides=[],points=null,simTime=0,prior=0;
-let handIssue='',tracking=false,session,firstVideo=0,firstTick=0;
+let handIssue='',bodyIssue='',lastBody=-Infinity,tracking=false,session,firstVideo=0,firstTick=0;
 let frameTicket=null,decoded=false;
 function scheduleFrame(id){
  if(id!==nonce||!video.requestVideoFrameCallback)return;
@@ -845,6 +886,19 @@ async function model(kind,id){
  return data;
 }
 function closeTask(x){try{x?.close()}catch{}}
+async function loadPose(id){
+ const {FilesetResolver,PoseLandmarker}=await import('@mediapipe/tasks-vision');guard(id);
+ const base=import.meta.env.BASE_URL+'models/ar/';
+ const files=await FilesetResolver.forVisionTasks(base+'wasm');guard(id);
+ const pose=await PoseLandmarker.createFromOptions(files,{baseOptions:{modelAssetPath:base+'pose_landmarker_lite.task',delegate:'CPU'},runningMode:'VIDEO',numPoses:1,minPoseDetectionConfidence:.55,minPosePresenceConfidence:.55});
+ if(id!==nonce){pose.close();guard(id)}poseTracker=pose;bodyIssue=''
+}
+function sampleBody(now){
+ if(!S.body||!poseTracker||source==='demo'||now-lastBody<85)return;
+ lastBody=now;
+ try{bodyPoints=poseTracker.detectForVideo(inference,now).landmarks?.[0]||null}
+ catch{closeTask(poseTracker);poseTracker=null;bodyPoints=null;bodyIssue='Body tracking stopped. Restart the camera to retry.';warn(bodyIssue)}
+}
 async function tracker(kind,id,noWorker=false){
  const data=await within(model(kind,id),40000,'The '+kind+' model download timed out. Check your connection.');
  if(kind==='hand'&&!noWorker&&typeof Worker!=='undefined'&&typeof OffscreenCanvas!=='undefined'&&typeof createImageBitmap==='function'){
@@ -878,11 +932,12 @@ function clearTracking(){
  for(const rig of handRigs){rig.group.visible=false;rig.pts=null}
  for(const k in labelState)delete labelState[k];
  manual=lensPos=null;frames=fps=0;fpsAt=performance.now();missingAt=0;handCount=0;points=null;retained=[];sides=[];
- previousHands=[];handStamp=-Infinity;
+ previousHands=[];handStamp=-Infinity;bodyPoints=null;lastBody=-Infinity;
  lastTime=-1;lastFace=lastDraw=lastHands=-Infinity;reflow=true;
 }
 function stateUI(){
  const demo=source==='demo';
+ $('L_body').disabled=demo;
  $('start').hidden=!demo;$('stop').hidden=demo;$('stop').textContent=source==='clip'?'Close video':stream?'Stop camera':'Cancel';
  $('mode').textContent=demo?'DEMO':source==='clip'?'LOCAL VIDEO':stream?'CAMERA ON':'CONNECTING';
  $('mode').classList.toggle('live',!demo&&!!stream);
@@ -896,8 +951,8 @@ function endSource(message='',bad=false){
  release(stream);stream=null;video.pause();video.srcObject=null;video.removeAttribute('src');video.load();video.hidden=true;
  screenFrame.hidden=true;screenFrame.width=1;inference.width=1;
  if(objectURL)URL.revokeObjectURL(objectURL);objectURL=null;
- closeTask(faceTracker);closeTask(handTracker);faceTracker=handTracker=null;
- loaded=tracking=false;handIssue='';source='demo';stage.style.removeProperty('--ar');clearTracking();
+ closeTask(faceTracker);closeTask(handTracker);closeTask(poseTracker);faceTracker=handTracker=poseTracker=null;
+ loaded=tracking=false;handIssue=bodyIssue='';source='demo';stage.style.removeProperty('--ar');clearTracking();
  $('L_hands').disabled=false;warn();stateUI();resize();hint();if(message)notify(message,bad)
 }
 async function cameras(){
@@ -942,9 +997,9 @@ const camErrors={NotAllowedError:'Camera permission was denied. Allow the camera
  AbortError:'The camera stopped. Check your device and try again.'};
 async function startSource(file=null){
  endSource();const id=nonce;session=new AbortController();source=file?'clip':'camera';stateUI();
- for(const k of ['gl','cpu','shade','hud'])$(k).style.visibility='hidden';
- $('faceState').textContent='Face · waiting';$('handState').textContent='Hands · waiting';$('fps').textContent='— fps';
- $('faceState').className=$('handState').className='indicator';$('data').textContent='Waiting for tracking';
+ for(const k of ['gl','cpu','shade','headLayer','hud'])$(k).style.visibility='hidden';
+ $('faceState').textContent='Face · waiting';$('handState').textContent='Hands · waiting';$('bodyState').textContent='Body · waiting';$('fps').textContent='— fps';
+ $('faceState').className=$('handState').className=$('bodyState').className='indicator';$('data').textContent='Waiting for tracking';
  let phase='input';
  try{
   if(file){
@@ -964,7 +1019,7 @@ async function startSource(file=null){
   const face=await tracker('face',id);if(id!==nonce){closeTask(face);return}faceTracker=face;
   if(file){video.currentTime=0;await video.play();guard(id)}
   loaded=tracking=decoded=true;scheduleFrame(id);firstTick=performance.now();firstVideo=video.currentTime;stateUI();notify('Face tracking ready. Loading hand tracking…');
-  for(const k of ['gl','cpu','shade','hud'])$(k).style.visibility='';
+  for(const k of ['gl','cpu','shade','headLayer','hud'])$(k).style.visibility='';
   try{
    const hands=await tracker('hand',id);if(id!==nonce){closeTask(hands);return}
    handTracker=hands;hint()
@@ -972,6 +1027,8 @@ async function startSource(file=null){
    guard(id);handIssue='Hand tracking could not load. Use the pointer for the lens. Stop and restart to retry.';
    $('L_hands').disabled=true;warn(handIssue);hint()
   }
+  try{notify('Face and hand tracking ready. Loading body bones…');await loadPose(id);guard(id);hint()}
+  catch{guard(id);bodyIssue='Body tracking could not load. Face and hands remain available.';warn(bodyIssue);hint()}
  }catch(e){
   if(id!==nonce)return;
   let msg=phase==='input'?(file?'Could not play this video. Try a local H.264 MP4.':camErrors[e.name]||e.message):
@@ -998,6 +1055,8 @@ function updateStatus(){
  $('faceState').classList.toggle('active',active&&head.found);
  $('handState').textContent=active?(handIssue?'Hands off':!handTracker?'Hands loading':handCount===1?'1 hand':handCount+' hands'):'Hand model';
  $('handState').classList.toggle('active',active&&!!handCount);
+ $('bodyState').textContent=active?(bodyIssue?'Body off':!poseTracker?'Body loading':bodyPoints?'Body tracked':'Find body'):'Body · live only';
+ $('bodyState').classList.toggle('active',active&&!!bodyPoints);
  $('fps').textContent=(soft?'CPU · ':'')+(fps?fps+' fps':'— fps')
 }
 function simulate(now){
@@ -1023,6 +1082,7 @@ function live(now){
  }else{
   decoded=false;firstTick=now;firstVideo=video.currentTime;lastTime=video.currentTime;
   if(!snap())return false;
+  sampleBody(now);
   if(handTracker?.background)sampleHands(now);
   const f=faceTracker.detectForVideo(inference,now);
   if(!handTracker?.background)sampleHands(now);
@@ -1045,7 +1105,7 @@ function draw(now){
  if(now-lastDraw<(soft?62:source==='demo'?30:15)&&!reflow)return;
  if(source==='demo'&&paused&&!reflow)return;
  if(source==='demo'){
-  for(const k of ['gl','cpu','shade','hud'])$(k).style.visibility='';
+  for(const k of ['gl','cpu','shade','headLayer','hud'])$(k).style.visibility='';
   simulate(now)
  }else if(live(now)===false)return;
  prior=lastDraw=now;updateStatus();reflow=false

@@ -41,7 +41,7 @@ Open the local URL printed by Vite (typically `http://localhost:5173`).
 - **Voice & 3D/XR Demonstrations:**
   - Browser Web Speech API input/playback with graceful fallback to text chat.
   - Anatomy Explorer with separate external male/female body views and a registered adult male Z-Anatomy atlas. The atlas contains real named organ, cardiovascular, nervous, skeletal, muscular, joint and lymphatic meshes. Search, mesh selection, system visibility, opacity, isolation, orbit, pan, zoom, camera presets and fullscreen are available.
-  - X-Ray Mirror with live face, iris, jaw and hand overlays, plus a camera-free demo.
+  - X-Ray Mirror with live face, iris, jaw, hand, and estimated full-body skeletal overlays, plus a camera-free head and hand demo.
   - AR Demonstration (honest WebXR check + camera-overlay demonstration).
   - VR Demonstration (honest WebXR headset check + desktop 3D room preview).
 
@@ -51,6 +51,7 @@ Open **XR Experiences → X-Ray Mirror** in either portal. Vite builds the separ
 
 - Start with **Fast** and **Full view** in even front lighting. **Auto-align** clears manual adjustments. **Fit to my face** fine-tunes the scale and offsets. **High detail** uses a larger tracking image.
 - **Finger lens** follows the index fingertip. The circle clips the head separately from the hands. The pointer also controls the lens.
+- **Body skeletal guide (live)** follows detected shoulder, limb, and hip landmarks and sketches a rib and pelvis guide. Step back until the body is in frame. The head overlay is clipped to the tracked face contour; these are educational estimates, not a scan of a person's bones.
 - The first live session loads MediaPipe Tasks Vision 0.10.14 from jsDelivr or unpkg and model files from Google storage. The hand worker allows one outstanding frame and falls back to in-page inference when unsupported. The demo uses local models without camera access. Use **Stop camera** or leave the view to end the session.
 - Exercise both eyes, jaw, turns and both hands in a real browser before judging alignment. Glasses, occlusion, dark scenes and low-powered hardware may affect tracking. This is an educational visualization based on reference anatomy, not an individual scan.
 

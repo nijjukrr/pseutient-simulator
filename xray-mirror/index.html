@@ -43,7 +43,7 @@ h2{font-size:15px;font-weight:620}
 .stage{--ar:1.55;position:relative;aspect-ratio:var(--ar);width:min(100%,calc(max(330px,100dvh - 295px) * var(--ar)));overflow:hidden;isolation:isolate;background:radial-gradient(ellipse at 51% 48%,#1b3345,#0a151f 62%,#071118)}
 .stage:before{content:"";inset:0;position:absolute;background-image:linear-gradient(#9bdff506 1px,transparent 1px),linear-gradient(90deg,#9bdff506 1px,transparent 1px);background-size:42px 42px}
 .stage canvas,video{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
-#video,#gl,#shade,#cpu,#frame{transform:scaleX(-1)}
+#video,#gl,#shade,#cpu,#frame,#headLayer{transform:scaleX(-1)}
 #video{object-fit:fill;background:#05090d}
 .stage.lens{cursor:crosshair;touch-action:none}
 .toolbar{padding:13px 16px;flex-wrap:wrap;gap:8px}
@@ -99,10 +99,10 @@ body:fullscreen main{max-width:none}
 <div class="workspace">
  <div class="left">
   <div class="viewer">
-   <div class="bar"><span id="mode" class="tag">DEMO</span><div class="flex"><span id="faceState" class="indicator">Face</span><span id="handState" class="indicator">Hands</span><span class="small" id="fps">— fps</span><button id="pause" class="flat">Pause</button><button id="expand" class="flat">Full screen</button></div></div>
+   <div class="bar"><span id="mode" class="tag">DEMO</span><div class="flex"><span id="faceState" class="indicator">Face</span><span id="handState" class="indicator">Hands</span><span id="bodyState" class="indicator">Body</span><span class="small" id="fps">— fps</span><button id="pause" class="flat">Pause</button><button id="expand" class="flat">Full screen</button></div></div>
    <div class="well"><div id="stage" class="stage">
     <video id="video" hidden playsinline muted autoplay></video>
-    <canvas id="frame" hidden></canvas><canvas id="shade"></canvas><canvas id="gl"></canvas><canvas id="cpu" hidden></canvas><canvas id="hud"></canvas>
+    <canvas id="frame" hidden></canvas><canvas id="shade"></canvas><canvas id="headLayer"></canvas><canvas id="gl"></canvas><canvas id="cpu" hidden></canvas><canvas id="hud"></canvas>
    </div></div>
    <div class="toolbar">
     <div class="tabs" id="views" aria-label="Reveal mode"><button data-view="whole">Full view</button><button data-view="lens">Finger lens</button><button data-view="left">Left</button><button data-view="right">Right</button></div>
@@ -129,6 +129,7 @@ body:fullscreen main{max-width:none}
     <label class="check"><input type="checkbox" id="L_eyes">Eyes &amp; blink</label>
     <label class="check"><input type="checkbox" id="L_outline">Head outline</label>
     <label class="check"><input type="checkbox" id="L_hands">Hand bones</label>
+    <label class="check"><input type="checkbox" id="L_body">Body skeletal guide (live)</label>
    </div>
    <div class="sub flex"><label class="check"><input type="checkbox" id="labels">Anatomy labels</label><label class="check"><input type="checkbox" id="showdata">Debug points</label></div>
    <pre id="data" hidden></pre>
