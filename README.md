@@ -38,6 +38,7 @@ Open the local URL printed by Vite (typically `http://localhost:5173`).
 - **Clinical Examination & Investigation Modules:** Predefined vital signs, focused exams, and searchable investigation catalogue with recorded timestamps.
 - **Diagnosis & Deterministic Assessment Engine:** Weighted 6-category rubric (History 20%, Communication 15%, Examination 15%, Investigations 15%, Diagnostic Reasoning 20%, Management 15%) generating traceable provisional reports.
 - **Faculty Portal:** Real calculated metrics, Case Management (create, edit, draft, approve/reject with explicit validation status), Student roster, and Simulation/Transcript inspection.
+- **Surgery foundation:** A separate Surgery area in both portals with an orbitable operating theatre, patient surface model on a table, illustrative doctor and nurse, camera views, and a click-to-inspect surface pointer. The instrument tray and training path show which interactions require reviewed procedure assets.
 - **Voice & 3D/XR Demonstrations:**
   - Browser Web Speech API input/playback with graceful fallback to text chat.
   - Anatomy Explorer with separate external male/female body views and a registered adult male Z-Anatomy atlas. The atlas contains real named organ, cardiovascular, nervous, skeletal, muscular, joint and lymphatic meshes. Search, mesh selection, system visibility, opacity, isolation, orbit, pan, zoom, camera presets and fullscreen are available.
@@ -63,4 +64,5 @@ Adapted from [Hashem Al-Ghaili's X-Ray Mirror](https://github.com/Hashem-Al-Ghai
 - Without `VITE_LLM_PROXY_URL` configured, patient conversation uses the deterministic topic-matching engine.
 - AR/VR views depend on browser/device WebXR hardware; on standard desktop browsers they present clearly labelled camera-overlay and desktop 3D room previews.
 - The Z-Anatomy atlas is an adult male reference. External body models are separate and are not registered to the atlas. Female internal anatomy, a transparent body overlay, cross sections, physiological animation and patient-specific organ findings are not implemented.
+- The Surgery area is an orientation prototype. Cutting, tissue exposure, forceps handling, suturing, and procedure assessment are unavailable until licensed, co-registered tissue layers and faculty-reviewed content are supplied. The staff are illustrative 3D figures, not clinical simulations.
 - The atlas includes components with non-commercial license terms. See [asset license notice](public/licenses/anatomy-assets.md) before redistributing it. Anatomical content remains pending qualified faculty validation.

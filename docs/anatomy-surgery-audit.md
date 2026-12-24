@@ -3,7 +3,7 @@
 **Audit date:** 25 December 2026
 **Stable baseline:** `origin/main` at `d2c6428`
 **Review branch:** `feature/anatomy-surgery-foundation`
-**Status:** Proposal only. No virtual surgery module has been implemented or deployed.
+**Status:** A separate Surgery route now provides an interactive operating theatre orientation. Incision, tissue exposure, instrument handling, and stitching remain unimplemented. This branch has not been deployed.
 
 ## What exists today
 
@@ -15,10 +15,11 @@
 | Structure selection | `anatomyRegistry.ts`, `surfaceMapping.ts`, `AnatomyExplorer.tsx` | Search aliases, side and region classification, mesh raycasts, highlight, opacity, system visibility, isolation, details | IDs are derived from system and source names and can aggregate same-name meshes; descriptions and region mappings need clinical review |
 | Learning | `src/data/scenarios.ts`, `src/engine/`, `src/services/storageAdapter.ts` | Five fictional consultation cases, deterministic conversation, examinations, reports, student/faculty demo | Consultation and assessment flow is separate from procedural training; no surgery stages or instrument actions |
 | XR | `xray-mirror/`, `src/components/xr/` | X-Ray Mirror face/hand visualization, AR camera demo, VR room preview | Landmark overlays are reference visualizations, not personal scans or a surgical anatomy source |
+| Surgery foundation | `src/components/surgery/SurgeryWorkspace.tsx`, `surgeryWorkspace.css` | Separate Surgery navigation, orbitable theatre, existing patient surface on table, illustrative doctor and nurse, camera views, surface inspection pointer, planned training path | Staff are scene illustrations; there is no cuttable tissue, actual instrument interaction, wound, stitch, or procedure assessment |
 | Persistence | `authService.ts`, `storageAdapter.ts` | Demo sign-in and browser `localStorage` | No real multi-user backend, secure auth, server-side progress, or audit trail |
 | Tests | `src/test/` | 19 current tests cover core logic, atlas assets and orientation, registry and surface mappings, mirror assets and route, camera projection geometry | No surgical interaction, tissue progression, visual regression, browser camera, performance, accessibility, or security test suite yet |
 
-The last local build and 19 tests passed. The global lint command reports existing warnings from bundled decoder/runtime files and older React code. These results verify compilation and the current test assertions; they do not validate anatomical accuracy.
+The last local build and 19 tests passed. Focused lint reported an existing `App.tsx` effect warning. The browser check verified the new route, patient model load, and surface selection. These results verify the foundation UI; they do not validate anatomical accuracy or surgical actions.
 
 ## Asset and licensing blockers
 

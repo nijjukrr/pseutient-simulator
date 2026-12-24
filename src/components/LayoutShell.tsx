@@ -16,6 +16,7 @@ import {
   Menu,
   X,
   Stethoscope,
+  Activity,
 } from 'lucide-react';
 import type { User } from '../types/domain';
 import './dashboardExperience.css';
@@ -35,6 +36,7 @@ export type AppRoute =
   | 'xr-mirror'
   | 'xr-vr'
   | 'consultation'
+  | 'surgery'
   | 'report-detail';
 
 interface NavItem {
@@ -65,6 +67,10 @@ const XR_NAV: NavItem[] = [
   { id: 'xr-mirror', label: 'X-Ray Mirror', icon: ScanFace },
   { id: 'xr-ar', label: 'AR Demonstration', icon: Camera },
   { id: 'xr-vr', label: 'VR Demonstration', icon: Glasses },
+];
+
+const SURGERY_NAV: NavItem[] = [
+  { id: 'surgery', label: 'Surgery', icon: Activity },
 ];
 
 interface LayoutShellProps {
@@ -151,6 +157,7 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({
 
       <nav className="flex-1 overflow-y-auto px-4 py-6" aria-label="Main navigation">
         {renderNavSection(user.role === 'faculty' ? 'Faculty' : 'Clinical Training', primaryNav)}
+        {renderNavSection('Operating Theatre', SURGERY_NAV)}
         {renderNavSection('XR Experiences', XR_NAV)}
       </nav>
 
