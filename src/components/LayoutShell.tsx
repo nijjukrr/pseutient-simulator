@@ -10,6 +10,7 @@ import {
   Settings,
   Box,
   Camera,
+  ScanFace,
   Glasses,
   LogOut,
   Menu,
@@ -31,6 +32,7 @@ export type AppRoute =
   | 'settings'
   | 'xr-3d'
   | 'xr-ar'
+  | 'xr-mirror'
   | 'xr-vr'
   | 'consultation'
   | 'report-detail';
@@ -60,6 +62,7 @@ const FACULTY_NAV: NavItem[] = [
 
 const XR_NAV: NavItem[] = [
   { id: 'xr-3d', label: '3D Patient', icon: Box },
+  { id: 'xr-mirror', label: 'X-Ray Mirror', icon: ScanFace },
   { id: 'xr-ar', label: 'AR Demonstration', icon: Camera },
   { id: 'xr-vr', label: 'VR Demonstration', icon: Glasses },
 ];

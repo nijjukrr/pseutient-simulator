@@ -41,8 +41,20 @@ Open the local URL printed by Vite (typically `http://localhost:5173`).
 - **Voice & 3D/XR Demonstrations:**
   - Browser Web Speech API input/playback with graceful fallback to text chat.
   - Anatomy Explorer with separate external male/female body views and a registered adult male Z-Anatomy atlas. The atlas contains real named organ, cardiovascular, nervous, skeletal, muscular, joint and lymphatic meshes. Search, mesh selection, system visibility, opacity, isolation, orbit, pan, zoom, camera presets and fullscreen are available.
+  - X-Ray Mirror with live face, iris, jaw and hand overlays, plus a camera-free demo.
   - AR Demonstration (honest WebXR check + camera-overlay demonstration).
   - VR Demonstration (honest WebXR headset check + desktop 3D room preview).
+
+## X-Ray Mirror
+
+Open **XR Experiences → X-Ray Mirror** in either portal. Vite builds the separate viewer at `xray-mirror/index.html`. Only this view loads the anatomy data. Use localhost or HTTPS and allow camera access after pressing **Start camera**. **Open video** uses a local clip. The mirror does not request the microphone, save frames, or send video to a server.
+
+- Start with **Fast** and **Full view** in even front lighting. **Auto-align** clears manual adjustments. **Fit to my face** fine-tunes the scale and offsets. **High detail** uses a larger tracking image.
+- **Finger lens** follows the index fingertip. The circle clips the head separately from the hands. The pointer also controls the lens.
+- The first live session loads MediaPipe Tasks Vision 0.10.14 from jsDelivr or unpkg and model files from Google storage. The hand worker allows one outstanding frame and falls back to in-page inference when unsupported. The demo uses local models without camera access. Use **Stop camera** or leave the view to end the session.
+- Exercise both eyes, jaw, turns and both hands in a real browser before judging alignment. Glasses, occlusion, dark scenes and low-powered hardware may affect tracking. This is an educational visualization based on reference anatomy, not an individual scan.
+
+Adapted from [Hashem Al-Ghaili's X-Ray Mirror](https://github.com/Hashem-Al-Ghaili/xray-mirror) under MIT. The geometry in `xray-mirror/anatomy.bin` and `geometry.json` derives from BodyParts3D © The Database Center for Life Science, simplified and re-aligned upstream, licensed under [CC BY-SA 2.1 Japan](https://creativecommons.org/licenses/by-sa/2.1/jp/). See the viewer credits for full notices.
 
 ## Known Limitations
 

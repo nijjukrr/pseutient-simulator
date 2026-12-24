@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>X-Ray Mirror • Pseutient</title>
+<style>
+:root {color-scheme:dark;--ink:#f1f6fb;--teal:#80e7d3;--dim:#a9b8c8;--stroke:#263440;--bg:#080d12;--sheet:#111a23;--font:system-ui,"Segoe UI",sans-serif}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);font:14px/1.5 var(--font);color:var(--ink)}
+main{width:min(1600px,100%);margin:auto;padding:0 clamp(14px,2.5vw,44px) 24px}
+button,select{font:600 13px var(--font);color:var(--ink);background:#192530;cursor:pointer;border:1px solid #344351;border-radius:9px;padding:9px 13px;min-height:38px}
+button:hover,select:hover{border-color:var(--teal);color:var(--teal)}
+button:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visible{outline:2px solid var(--teal);outline-offset:3px}
+button:disabled{opacity:.42;cursor:default}
+button.primary{display:inline-flex;justify-content:center;align-items:center;gap:9px;background:var(--teal);color:#09231f;border:0;font-size:14px;padding:12px 19px;min-height:44px}
+button.primary:hover{background:#adf7e5}
+button.stop{background:#613138;color:#ffd6cf;border-color:#8b4c4e}
+button.on{background:#223f42;color:#b5ffef;border-color:#397467}
+button.flat{border:0;background:none;color:var(--teal);font-size:12px;min-height:28px;padding:0 2px}
+button.flat:hover{text-decoration:underline}
+header,.flex,.toolbar,.bar,.source,.tabs,footer{display:flex;align-items:center;justify-content:space-between;gap:12px}
+header{padding:22px 0}
+h1,h2,p{margin:0}
+h1{font-size:clamp(19px,2.2vw,26px);letter-spacing:-.7px;line-height:1.2;font-weight:630}
+h2{font-size:15px;font-weight:620}
+.logo{color:var(--teal);width:40px;height:40px}
+.brand{gap:12px}
+.kicker,.tag{font:600 10px/1.6 ui-monospace,Consolas,monospace;letter-spacing:1.6px;color:#99aebd}
+.kicker{margin-bottom:3px;color:var(--teal)}
+.workspace{display:grid;grid-template-columns:minmax(0,1fr) clamp(320px,26vw,400px);gap:20px;align-items:start}
+.left{min-width:0;position:sticky;top:14px}
+.viewer,aside{border:1px solid var(--stroke);border-radius:18px;background:var(--sheet);overflow:hidden}
+.bar{min-height:45px;padding:9px 17px;border-bottom:1px solid var(--stroke);gap:8px}
+.tag{letter-spacing:1.2px;display:inline-flex;gap:8px;align-items:center}
+#mode{color:#c6d6e5}
+#mode:before{content:"";width:7px;height:7px;background:#a5bfd4;border-radius:50%}
+#mode.live:before{background:var(--teal);box-shadow:0 0 12px #80e7d380}
+.bar div{gap:14px}.bar .small{font-size:12px}
+.indicator{color:#9eafbf;font-size:12px}.indicator.active{color:var(--teal)}
+.well{background:#05090d;display:flex;align-items:center;justify-content:center}
+.stage{--ar:1.55;position:relative;aspect-ratio:var(--ar);width:min(100%,calc(max(330px,100dvh - 295px) * var(--ar)));overflow:hidden;isolation:isolate;background:radial-gradient(ellipse at 51% 48%,#1b3345,#0a151f 62%,#071118)}
+.stage:before{content:"";inset:0;position:absolute;background-image:linear-gradient(#9bdff506 1px,transparent 1px),linear-gradient(90deg,#9bdff506 1px,transparent 1px);background-size:42px 42px}
+.stage canvas,video{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#video,#gl,#shade,#cpu,#frame{transform:scaleX(-1)}
+#video{object-fit:fill;background:#05090d}
+.stage.lens{cursor:crosshair;touch-action:none}
+.toolbar{padding:13px 16px;flex-wrap:wrap;gap:8px}
+.tabs{background:#0b121a;border:1px solid #253440;padding:3px;border-radius:11px;gap:3px;justify-content:flex-start}
+.tabs button{flex:1;white-space:nowrap;min-height:32px;padding:7px 11px;border:1px solid transparent;background:none;color:#afbfce;border-radius:7px}
+.tabs .on{border-color:#3a525d;background:#243943;color:#bcfff2}
+#cutrow{flex:1;min-width:160px;max-width:290px;display:flex;align-items:center;gap:8px;color:var(--dim);font-size:12px}
+#cutrow input{flex:1;width:0}
+#cutrow label{white-space:nowrap}
+.message{margin-top:12px;padding:0 4px;display:flex;align-items:baseline;gap:10px;color:var(--dim);font-size:13px}
+#status{flex:1}#status.bad,#warning{color:#ffbd99}
+#warning{font-size:13px;margin-top:8px}
+#data{white-space:pre-wrap;overflow-wrap:anywhere;font:12px/1.65 Consolas,monospace;color:#b1dbd8;margin:10px 0}
+aside>section,aside>details{padding:16px 19px}
+aside>*+*{border-top:1px solid var(--stroke)}
+aside .tabs{margin:13px 0 9px}
+.layers{display:grid;grid-template-columns:1fr 1fr;gap:9px 12px;margin-top:14px}
+.check{display:flex;align-items:center;gap:8px;cursor:pointer;font-size:13px;line-height:21px}
+input{margin:0;accent-color:var(--teal);cursor:pointer}
+input[type=checkbox]{width:16px;height:16px;flex-shrink:0}
+input[type=range]{min-width:40px;width:100%;height:22px}
+.row{display:grid;grid-template-columns:108px 1fr 46px;align-items:center;gap:10px;margin-top:9px;font-size:13px}
+output{font:12px Consolas,monospace;color:#bcd4de;text-align:right}
+.small,footer{font-size:12px;color:var(--dim)}.small{line-height:1.55}
+.source select{width:100%;min-width:0;font-weight:450}
+.source{margin:10px 0}
+summary{cursor:pointer;user-select:none;font-weight:600}
+details[open] summary{margin-bottom:12px}
+.sub{padding-top:13px;margin-top:14px;border-top:1px solid var(--stroke)}
+footer{align-items:flex-start;margin-top:22px;padding-top:18px;border-top:1px solid var(--stroke);flex-wrap:wrap}
+footer details{max-width:760px}
+footer a{color:var(--teal)}
+footer pre{font-size:11px;white-space:pre-wrap}
+[hidden]{display:none!important}
+@media(max-width:980px){.workspace{gap:12px;grid-template-columns:minmax(0,1fr) 304px}aside>section,aside>details{padding:14px}.row{grid-template-columns:97px 1fr 44px}.tabs button{padding:7px 9px}}
+@media(max-width:820px){.workspace{display:block}.left{position:relative;top:0}aside{margin-top:18px;display:grid;grid-template-columns:1fr 1fr}aside>*{border:1px solid var(--stroke)}.stage{width:min(100%,calc(68dvh * var(--ar)))}.toolbar{padding:9px}.tabs button{padding:7px 9px}header{padding:16px 0}}
+@media(max-width:620px){aside{display:block}aside>*{border:0}aside>*+*{border-top:1px solid var(--stroke)}.logo{display:none}header,.brand{gap:6px}header button.primary{padding:9px 13px;font-size:13px}.primary svg{display:none}.bar{padding:7px 10px;min-height:40px}.bar div{gap:9px}.tag{letter-spacing:.7px}.bar .small{font-size:11px}#views{width:100%}#cutrow{max-width:none;padding:3px 5px}.toolbar{justify-content:center}.message{font-size:12px}.kicker{letter-spacing:1px}.indicator{font-size:11px}.workspace .stage{--ar:1.22}.tabs button{padding:7px 5px}.source select{font-size:16px}#pause{font-size:11px}}
+#expand{font-size:12px}
+body:fullscreen{overflow:auto;background:#080d12}
+body:fullscreen main{max-width:none}
+@media(max-width:560px){.bar{flex-wrap:wrap}.bar .flex{gap:6px}#expand{font-size:11px}.bar .tag{font-size:9px}}
+</style>
+</head>
+<body>
+<main>
+<header>
+ <div class="flex brand">
+ <svg class="logo" fill="none" stroke="currentColor" stroke-width="1.65" viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="17"/><path d="M20 3v34M5 20h30M10 14h4l3 12 6-19 3 19 2-6h7"/></svg>
+ <div><div class="kicker">PSEUTIENT / AR LAB</div><h1>X-Ray Mirror</h1></div>
+ </div>
+ <div class="flex"><button id="start" disabled class="primary"><svg width="19" height="19" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><rect x="1" y="5" width="13" height="12" rx="2"/><path d="M14 9l6-3v10l-6-3Z"/></svg>Start camera</button><button id="stop" hidden class="stop">Stop camera</button></div>
+</header>
+<div class="workspace">
+ <div class="left">
+  <div class="viewer">
+   <div class="bar"><span id="mode" class="tag">DEMO</span><div class="flex"><span id="faceState" class="indicator">Face</span><span id="handState" class="indicator">Hands</span><span class="small" id="fps">— fps</span><button id="pause" class="flat">Pause</button><button id="expand" class="flat">Full screen</button></div></div>
+   <div class="well"><div id="stage" class="stage">
+    <video id="video" hidden playsinline muted autoplay></video>
+    <canvas id="frame" hidden></canvas><canvas id="shade"></canvas><canvas id="gl"></canvas><canvas id="cpu" hidden></canvas><canvas id="hud"></canvas>
+   </div></div>
+   <div class="toolbar">
+    <div class="tabs" id="views" aria-label="Reveal mode"><button data-view="whole">Full view</button><button data-view="lens">Finger lens</button><button data-view="left">Left</button><button data-view="right">Right</button></div>
+    <div id="cutrow"><label id="cutlabel" for="cut">Lens size</label><input id="cut" type="range" min="0" max="1" step=".005"></div>
+   </div>
+  </div>
+  <div class="message"><div id="status" role="status">Loading the anatomy models…</div><button class="flat" id="ref">Lens preset</button></div>
+  <div role="alert" id="warning" hidden></div>
+  <noscript>Download this file and open it in Chrome or Edge with JavaScript enabled.</noscript>
+ </div>
+ <aside>
+  <section>
+   <div class="flex"><h2>Camera</h2><button id="clip" class="flat" disabled>Open video</button><input type="file" id="file" accept="video/*" hidden></div>
+   <div class="source"><select aria-label="Choose camera" id="device"><option value="">Default camera</option></select></div>
+   <div class="tabs" id="quality" aria-label="Tracking quality"><button id="fast" class="on" aria-pressed="true">Fast</button><button id="detail" aria-pressed="false">High detail</button></div>
+   <p class="small">Keep your hands in frame with light in front of you. Tracking models load online. Video stays local.</p>
+  </section>
+  <section>
+   <div class="flex"><h2>Anatomy layers</h2><button id="all" class="flat">Show all</button></div>
+   <div class="layers">
+    <label class="check"><input type="checkbox" id="L_skull">Skull &amp; jaw</label>
+    <label class="check"><input type="checkbox" id="L_brain">Brain</label>
+    <label class="check"><input type="checkbox" id="L_muscles">Muscles</label>
+    <label class="check"><input type="checkbox" id="L_eyes">Eyes &amp; blink</label>
+    <label class="check"><input type="checkbox" id="L_outline">Head outline</label>
+    <label class="check"><input type="checkbox" id="L_hands">Hand bones</label>
+   </div>
+   <div class="sub flex"><label class="check"><input type="checkbox" id="labels">Anatomy labels</label><label class="check"><input type="checkbox" id="showdata">Debug points</label></div>
+   <pre id="data" hidden></pre>
+  </section>
+  <section>
+   <div class="flex"><h2>Appearance</h2><button class="flat" id="align">Auto-align</button></div>
+   <div class="tabs" id="style"><button data-style="xray">X-ray</button><button data-style="solid">Solid</button></div>
+   <div id="appearance"></div>
+  </section>
+  <details id="fit">
+   <summary>Fit to my face</summary>
+   <p class="small">Auto-align follows your eyes and fits the model to your face. Use these controls for small corrections. Use the larger 117% preset only if needed.</p>
+   <div id="calibrate"></div>
+   <div class="flex"><button id="fitreset" class="flat">Use tracked size</button><button class="flat" id="refsize">Use 117%</button></div>
+  </details>
+  <details><summary>How to use the lens</summary>
+   <p class="small">Choose Finger lens and hold up one index finger. The circle follows the fingertip. Drag on the mirror to position it yourself. Use Full view to see the whole head and both hands.</p>
+  </details>
+ </aside>
+</div>
+<footer><span>Educational 3D overlay only. This does not scan your body or diagnose conditions.</span>
+<details><summary>Credits &amp; licenses</summary>
+<p>Adapted from <a href="https://github.com/Hashem-Al-Ghaili/xray-mirror" rel="noopener noreferrer" target="_blank">X-Ray Mirror by Hashem Al-Ghaili</a>. Uses Three.js and Google MediaPipe Tasks Vision. New controls, camera lifecycle, fitting, labels and software rendering for Pseutient.</p>
+<p>Anatomy models from BodyParts3D © The Database Center for Life Science, simplified and re-aligned in the original project. The model data remains available under <a href="https://creativecommons.org/licenses/by-sa/2.1/jp/" target="_blank" rel="noopener noreferrer">CC BY-SA 2.1 Japan</a>.</p>
+<pre>MIT License
+
+Copyright (c) 2026 Hashem Al-Ghaili
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the &quot;Software&quot;), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED &quot;AS IS&quot;, WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+The MIT License
+
+Copyright © 2010-2023 three.js authors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the &quot;Software&quot;), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED &quot;AS IS&quot;, WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.
+</pre></details></footer>
+</main>
+
+<script type="module" src="./mirror.js"></script>
+</body></html>
