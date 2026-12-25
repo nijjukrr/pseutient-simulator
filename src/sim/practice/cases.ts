@@ -1,4 +1,4 @@
-export type Region = 'Brain' | 'Heart' | 'Body'
+export type Region = 'Brain' | 'Heart' | 'Body' | 'Thorax'
 export type Point = [number, number]
 export const instruments = ['Scalpel','Scissors','Retractor','Dissector','Forceps','Clip','Suction','Needle'] as const
 type Tool = typeof instruments[number]
@@ -8,6 +8,13 @@ function exercise(name:string,target:string,bend:number,x:number,y:number,...act
   return {name,target,bend,x,y,actions}
 }
 export const cases:Record<Region,Exercise[]> = {
+  Thorax:[
+    exercise('Lung nodule excision','Lung nodule',26,326,275,'release','divide','remove'),
+    exercise('Pleural drainage','Pleural pocket',-32,272,338,'divide','drain'),
+    exercise('Bronchial repair','Bronchial opening',-21,286,260,'release','repair'),
+    exercise('Lung biopsy','Tissue sample',38,342,316,'clamp','divide','remove'),
+    exercise('Diaphragm patch','Diaphragm defect',-28,282,350,'graft','repair')
+  ],
   Brain:[
     exercise('Aneurysm clipping','Vessel pouch',32,318,286,'release','clamp'),
     exercise('Hematoma evacuation','Clot',-38,272,332,'drain','remove'),

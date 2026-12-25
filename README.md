@@ -48,13 +48,15 @@ Open the local URL printed by Vite (typically `http://localhost:5173`).
 
 ## Guided surgery practice
 
-Under Surgery, choose Brain Surgery, Heart Surgery or Body Surgery. Each section offers five exercises. Help displays a mint starting point, a dashed path and a white endpoint. Drag along the guide in a single stroke. Use Undo to repeat a task or Restart to begin again. Changing cases or views clears the exercise.
+Under Surgery, choose Respiratory, Brain, Heart or Body. Each section offers five exercises. Help displays a mint starting point, a dashed path and a white endpoint. Drag along the guide in a single stroke. Use Undo to repeat a task or Restart to begin again. Changing cases or modes clears the exercise.
+
+Use `/#respiratory` to open the respiratory atlas after demo sign-in. The six supplied PNG illustrations in `public/thorax` have clickable regions, pan and magnification. **3D lungs** opens the separate breathing Z-Anatomy meshes. External and X-Ray add chest wall and translucent bone overlays for inspection. These views are illustrative and unvalidated. **Operate on lungs** opens freehand surface practice. The five guided thoracic cases use a simplified, shared procedural field. The other direct links are `/#brain`, `/#heart` and `/#body`.
 
 Brain and Body open in a guided preview. Select **Start case** to begin. Use **Inspect target** to preview the exposed field at up to 3× magnification and **Resume practice** to return to your step. Layer switches open the preview. Labels return the field to 1× so the callouts fit. The procedure list follows your current step.
 
 Heart opens in freehand practice. Use **Operate on brain** or **Operate on beating heart** to access the moving models. Drag the scalpel on a smooth part of the model. The camera focuses on the cut. Use Scissors between the rings three times, then Needle across the opening three times. Rotate, scroll to zoom, or slow or pause the pulse. Reset cut starts another incision. Switching modes clears it. These are illustrative surface effects on Z-Anatomy meshes without biomechanical tissue simulation. Choose **Guided cases** for the five exercises in each region.
 
-Each exercise shares a guided opening, three scissors passes, two retractor pulls and three closing stitches. The target and intervening tasks vary by case. The instrument overlays and animated surfaces illustrate gesture progress. The additional heart, vessel and atlas views remain accessible in the header.
+Each exercise shares a guided opening, three scissors passes, two retractor pulls and three closing stitches. The target and intervening tasks vary by case. The instrument overlays and animated surfaces illustrate gesture progress. Body Surgery also offers **Atlas dissection** in the header.
 
 ## X-Ray Mirror
 

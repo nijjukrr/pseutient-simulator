@@ -8,14 +8,19 @@ const V=T.Vector3
 const N=32
 
 // A shared morph gives the raycaster, thread and tissue the same contraction.
-function deform(p:T.Vector3,brain:boolean){
+function deform(p:T.Vector3,brain:boolean,lungs:boolean){
+  if(lungs){
+    const expansion=1-T.MathUtils.smoothstep(p.y,-1,.5)
+    p.x*=1+.052*expansion;p.z*=1+.08*expansion;p.y-=.073*expansion
+    return p
+  }
   if(brain)return p.multiplyScalar(1.009)
   const amount=1-T.MathUtils.smoothstep(p.y,-.85,.52)
   p.applyAxisAngle(new V(0,1,0),-.095*amount)
   p.x*=1-.115*amount;p.z*=1-.115*amount;p.y+=.105*amount
   return p
 }
-export function attachTools(h:SceneShellHandle,model:T.Group,brain:boolean,report:(text:string)=>void,onCut:(value:boolean)=>void){
+export function attachTools(h:SceneShellHandle,model:T.Group,brain:boolean,report:(text:string)=>void,onCut:(value:boolean)=>void,lungs=false){
   const canvas=h.renderer.domElement
   const tissue:T.Mesh[]=[],wound=new T.Group()
   model.add(wound)
@@ -28,7 +33,7 @@ export function attachTools(h:SceneShellHandle,model:T.Group,brain:boolean,repor
     const attr=obj.geometry.attributes.position
     const target=new T.Float32BufferAttribute(new Float32Array(attr.count*3),3)
     for(let i=0;i<attr.count;i++){
-      const p=deform(new V().fromBufferAttribute(attr,i),brain)
+      const p=deform(new V().fromBufferAttribute(attr,i),brain,lungs)
       target.setXYZ(i,p.x,p.y,p.z)
     }
     obj.geometry.morphAttributes.position=[target]
@@ -112,7 +117,7 @@ export function attachTools(h:SceneShellHandle,model:T.Group,brain:boolean,repor
     }
   }
   function project(p:T.Vector3){
-    const v=model.localToWorld(p.clone().lerp(deform(p.clone(),brain),beat)).project(h.camera)
+    const v=model.localToWorld(p.clone().lerp(deform(p.clone(),brain,lungs),beat)).project(h.camera)
     const r=canvas.getBoundingClientRect()
     return new T.Vector2(r.left+(1+v.x)*r.width/2,r.top+(1-v.y)*r.height/2)
   }

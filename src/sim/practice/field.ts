@@ -9,7 +9,7 @@ function surface(region:Region,side:number,layer=0){
   const ctx=canvas.getContext('2d')!
   let seed=side+9
   const rand=()=> (seed=seed*16807%2147483647)/2147483647
-  ctx.fillStyle=region==='Brain'?'#efa99f':region==='Heart'?'#b94450':['#dc9273','#eda338','#ac3d37'][layer]
+  ctx.fillStyle=region==='Brain'?'#ffc1a7':region==='Heart'?'#b94450':region==='Thorax'?'#da7f83':['#dc9273','#eda338','#ac3d37'][layer]
   ctx.fillRect(0,0,512,1024)
   for(let i=0;i<44000;i++){
     ctx.fillStyle=rand()<.5?'#fff1dc1a':'#4a15241c'
@@ -53,7 +53,7 @@ export function field(canvas:HTMLCanvasElement,region:Region,c:Exercise,tasks:Ta
   renderer.setSize(resolution,resolution,false)
   const scene=new T.Scene(),camera=new T.OrthographicCamera(0,600,600,0,1,2000)
   camera.position.z=900
-  const brain=region==='Brain',body=region==='Body'
+  const brain=region==='Brain',body=region==='Body',chest=region==='Thorax'
   scene.background=new T.Color(brain?0x251924:0x401724)
   scene.add(new T.HemisphereLight(0xfff4ed,0x512334,1.15))
   const key=new T.DirectionalLight(0xfff6e9,2.1);key.position.set(-3,5,7);scene.add(key)
@@ -85,7 +85,7 @@ export function field(canvas:HTMLCanvasElement,region:Region,c:Exercise,tasks:Ta
   const {x,y}=c
   const vessels=new T.Group()
   scene.add(vessels)
-  const artery=line([[145,510,-16],[210,420,-12],[x,y+36,-9],[x+52,212,-15],[397,88,-18]],brain?24:12,brain?0xf3c4bd:0xcc343e)
+  const artery=line([[145,510,-16],[210,420,-12],[x,y+36,-9],[x+52,212,-15],[397,88,-18]],brain?27:12,brain?0xffe1dc:0xcc343e)
   vessels.add(artery)
   artery.material.onBeforeCompile=shader=>{
     shader.uniforms.beat=beat
@@ -100,11 +100,45 @@ export function field(canvas:HTMLCanvasElement,region:Region,c:Exercise,tasks:Ta
   if(brain){
     vessels.add(line([[218,100,-45],[260,195,-37],[290,290,-44],[252,394,-38],[284,486,-50]],13,0xfff0e1))
     vessels.add(line([[198,312,8],[264,307,9],[x,y+16,3],[413,248,6]],5,0xf5afa3))
+    const curve=(artery.geometry as T.TubeGeometry).parameters.path
+    for(let i=0;i<5;i++){
+      const trace=Array.from({length:28},(_,j)=>{
+        const t=.15+i*.12+j*.004
+        const p=curve.getPointAt(t)
+        const dx=Math.sin(j*.43+i)*5+Math.sin(i*4)*12
+        return [p.x+dx,600-p.y,p.z+Math.sqrt(27*27-dx*dx)]
+      })
+      vessels.add(line(trace,.58,0xbc7874))
+    }
+    // Folded pale spatula at the edge of the exposed microscope field.
+    const blade=mesh(new T.PlaneGeometry(1,1,8,24),0xfff4e5)
+    const pos=blade.geometry.attributes.position
+    for(let i=0;i<pos.count;i++){
+      const u=pos.getX(i),v=.5-pos.getY(i)
+      pos.setXYZ(i,388+38*v+u*(51+24*v),600-(321+192*v+u*19),161+12*Math.cos(u*4)-v*12)
+    }
+    blade.geometry.computeVertexNormals()
+    blade.name='Spatula'
+    blade.material.roughness=.29
+  }
+  if(chest){
+    const airway=new T.CatmullRomCurve3([[198,129],[264,196],[x-48,y-13],[x-58,y+55],[232,464]].map(([a,b])=>new T.Vector3(a,600-b,-18)))
+    vessels.add(mesh(new T.TubeGeometry(airway,60,17,20),0xe49888))
+    for(let i=0;i<26;i++){
+      const band=mesh(new T.TorusGeometry(16,2.7,8,24),0xf9c7ac)
+      band.position.copy(airway.getPointAt(i/26))
+      band.quaternion.setFromUnitVectors(new T.Vector3(0,0,1),airway.getTangentAt(i/26))
+      vessels.add(band)
+    }
+    for(const d of [-1,1]){
+      vessels.add(line([[x-48,y-13,-16],[x+5,y-43,-16],[x+55,y-64,-20],[x+135,y-90+d*58,-20]],9,0xe9a691))
+    }
   }
   if(body)vessels.add(line([[213,180,-8],[245,237,-4],[266,309,-4],[256,389,-9],[278,453,-14]],5,0xffc953))
   const ring=/Valve|opening|defect/.test(c.target)
   const sample=ring?mesh(new T.TorusGeometry(38,12,16,60),0xe9ab98):oval(x,y,16,44,46,32,({
-    'Gallbladder':0x718646,'Clot':0x6a0d28,'Cyst':0xf4caa8,'Fluid pocket':0xe9ad56,'Vessel pouch':0xe49994
+    'Pleural pocket':0xe9ad56,'Tissue sample':0xe58c81,'Lung nodule':0x985062,
+    'Gallbladder':0x718646,'Clot':0x6a0d28,'Cyst':0xf4caa8,'Fluid pocket':0xe9ad56,'Vessel pouch':0xf4b4ab
   } as Record<string,number>)[c.target]??0xcf7369)
   sample.position.set(x,600-y,16)
   if(c.target==='Appendix'||c.target==='Bowel segment'){
@@ -163,6 +197,8 @@ export function field(canvas:HTMLCanvasElement,region:Region,c:Exercise,tasks:Ta
     const done=(kind:Task['kind'])=>tasks.slice(0,step).some(t=>t.kind===kind)
     const progress=(kind:Task['kind'])=>done(kind)?1:tasks[step]?.kind===kind?fraction:0
     const closure=tasks.findIndex(t=>t.kind==='close')
+    const spatula=scene.getObjectByName('Spatula')
+    if(spatula)spatula.visible=step>=6&&step<closure
     film.visible=c.actions.includes('release')&&!done('release')
     film.material.opacity=.19*(1-progress('release'))
     attachment.visible=c.actions.includes('divide')&&!done('divide')
@@ -181,7 +217,7 @@ export function field(canvas:HTMLCanvasElement,region:Region,c:Exercise,tasks:Ta
         let width=36+105*(step>pull?1:step===pull?fraction:0)
         if(step>=closure)width=42*(1-Math.min(1,Math.max(0,(step-closure+fraction)*105+115-h)/65))
         if(step===tasks.length)width=1
-        const foldEdge=brain?Math.max(0,width-36)*(.19+.12*Math.sin(h*.041+d)+.055*Math.cos(h*.077)):0
+        const foldEdge=brain?Math.max(0,width-36)*(.34+.17*Math.sin(h*.041+d)+.085*Math.cos(h*.077)):0
         const gap=open*Math.max(0,width-foldEdge-layer*(body?18:brain?4:10))*Math.pow(Math.max(0,1-((h-300)/202)**2),.43)
         for(let i=0;i<=56;i++){
           const u=i/56,offset=gap+(390-gap)*u

@@ -41,6 +41,7 @@ export type AppRoute =
   | 'surgery-dissection'
   | 'surgery-heart'
   | 'surgery-aneurysm'
+  | 'surgery-thorax'
   | 'report-detail';
 
 interface NavItem {
@@ -74,6 +75,7 @@ const XR_NAV: NavItem[] = [
 ];
 
 const SURGERY_NAV: NavItem[] = [
+  { id: 'surgery-thorax', label: 'Respiratory Surgery', icon: Stethoscope },
   { id: 'surgery-dissection', label: 'Body Surgery', icon: Scissors },
   { id: 'surgery-heart', label: 'Heart Surgery', icon: HeartPulse },
   { id: 'surgery-aneurysm', label: 'Brain Surgery', icon: Brain },

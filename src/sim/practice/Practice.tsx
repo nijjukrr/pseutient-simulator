@@ -6,6 +6,8 @@ import {rate} from './pulse'
 import {Brain,Scissors,HeartPulse,Activity,Tags,Eye,EyeOff,Layers,ListChecks,GraduationCap,Play,Pause,ScanEye,ArrowLeft,Check,HelpCircle,Minus,Plus,RotateCcw,Maximize,Undo2} from 'lucide-react'
 import {cases,sequence,samples,advance,instruments,seam,type Point,type Region,type Exercise} from './cases'
 import {field} from './field'
+import {ThoraxAtlas} from './ThoraxAtlas'
+import {Stethoscope} from 'lucide-react'
 import {OrganStudy} from './OrganStudy'
 import './practice.css'
 
@@ -107,7 +109,7 @@ function Session({region,c,choose}:{region:Region,c:Exercise,choose:(index:numbe
     <div className="lab-grid">
     <aside className="lab-left">
       <div className="lab-heading"><Layers size={16}/> Surgical modules</div>
-      <div className="lab-section">{region==='Brain'?'Neurosurgery':body?'Abdominal surgery':'Cardiac surgery'} <span>05</span></div>
+      <div className="lab-section">{region==='Brain'?'Neurosurgery':body?'Abdominal surgery':region==='Thorax'?'Thoracic surgery':'Cardiac surgery'} <span>05</span></div>
       <div className="lab-cases">{cases[region].map((item,i)=><button key={item.name} aria-pressed={item===c} onClick={()=>choose(i)}><span>{String(i+1).padStart(2,'0')}</span>{item.name}</button>)}</div>
       <div className="lab-heading"><ListChecks size={16}/> Procedure <span>{step}/{tasks.length}</span></div>
       <div className="lab-list" ref={list}>{tasks.map((t,i)=><div key={i} aria-current={step===i?'step':undefined}><span>{i<step?<Check size={12}/>:i+1}</span>{t.title}</div>)}</div>
@@ -176,10 +178,13 @@ function Session({region,c,choose}:{region:Region,c:Exercise,choose:(index:numbe
 }
 
 const regions=[
+  ['Thorax','surgery-thorax',Stethoscope],
   ['Brain','surgery-aneurysm',Brain],['Heart','surgery-heart',HeartPulse],['Body','surgery-dissection',Scissors]
 ] as const
 export default function Practice({region,children,navigate}:{region:Region,children?:ReactNode,navigate:(route:AppRoute)=>void}){
-  const [mode,setMode]=useState<'guided'|'direct'|'classic'>(region==='Heart'?'direct':'guided')
+  const thorax=region==='Thorax'
+  const [layer,setLayer]=useState<'External'|'X-Ray'|undefined>()
+  const [mode,setMode]=useState<'guided'|'direct'|'classic'|'atlas'|'rotate'>(thorax?'atlas':region==='Heart'?'direct':'guided')
   const [index,setIndex]=useState(0)
   const root=useRef<HTMLElement>(null)
   function choose(i:number){setIndex(i);setMode('guided')}
@@ -187,19 +192,20 @@ export default function Practice({region,children,navigate}:{region:Region,child
     <header>
       <button onClick={()=>navigate('dashboard')} title="Return to dashboard"><ArrowLeft size={16}/> Portal</button>
       <strong><Activity size={23}/>Pseutient <em> Surgery</em></strong>
-      <nav>{regions.map(([name,route,Icon])=><button key={name} aria-pressed={region===name} onClick={()=>navigate(route)}><Icon size={17}/>{name} Surgery</button>)}</nav>
+      <nav>{regions.map(([name,route,Icon])=><button key={name} aria-pressed={region===name} onClick={()=>navigate(route)}><Icon size={17}/>{name==='Thorax'?'Respiratory':name+' Surgery'}</button>)}</nav>
       <button aria-label="Fullscreen" onClick={()=>document.fullscreenElement?document.exitFullscreen():root.current?.requestFullscreen()}><Maximize size={16}/></button>
     </header>
     <div className="lab-modes">
+      {thorax&&<button aria-pressed={mode==='atlas'} onClick={()=>setMode('atlas')}>Respiratory atlas</button>}
       <button aria-pressed={mode==='guided'} onClick={()=>setMode('guided')}>Guided cases · 5</button>
-      {region!=='Body'&&<button aria-pressed={mode==='direct'} onClick={()=>setMode('direct')}>{region==='Heart'?'Operate on beating heart':'Operate on brain'}</button>}
-      {children&&<button aria-pressed={mode==='classic'} onClick={()=>setMode('classic')}>{region==='Brain'?'Vessel study':'Atlas dissection'}</button>}
+      {region!=='Body'&&<button aria-pressed={mode==='direct'||mode==='rotate'} onClick={()=>setMode('direct')}>{thorax?'Operate on lungs':region==='Heart'?'Operate on beating heart':'Operate on brain'}</button>}
+      {region==='Body'&&children&&<button aria-pressed={mode==='classic'} onClick={()=>setMode('classic')}>Atlas dissection</button>}
       <select aria-label="Operation" value={mode==='guided'?index:''} onChange={e=>choose(Number(e.target.value))}>
         <option disabled value="">Choose a guided case</option>
         {cases[region].map((c,i)=><option value={i} key={c.name}>{i+1}　{c.name}</option>)}
       </select>
     </div>
-    {mode==='direct'?<OrganStudy key={region} brain={region==='Brain'}/>:mode==='classic'?<div className="bg-white p-3 text-slate-900">{children}</div>:<Session key={region+index} region={region} c={cases[region][index]} choose={choose}/>}
+    {mode==='atlas'?<ThoraxAtlas choose={choose} rotate={value=>{setLayer(value);setMode('rotate')}} navigate={navigate}/>:mode==='direct'||mode==='rotate'?<OrganStudy key={region+mode} brain={region==='Brain'} lungs={thorax} initialRotate={mode==='rotate'} layer={mode==='rotate'?layer:undefined}/>:mode==='classic'?<div className="bg-white p-3 text-slate-900">{children}</div>:<Session key={region+index} region={region} c={cases[region][index]} choose={choose}/>}
     <footer>Educational simulation only · Simplified anatomy and gestures</footer>
   </section>
 }

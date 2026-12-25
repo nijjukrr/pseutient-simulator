@@ -1,0 +1,23 @@
+.thorax{flex:1;display:flex;flex-direction:column;background:#03070b}
+.atlas-window{flex:1;position:relative;display:grid;place-items:center;min-width:0}
+.atlas-stage{position:relative;width:min(100%,calc((100dvh - 186px)*1.77778));min-width:min(100%,580px);overflow:hidden;background:#070e17}
+.atlas-stage:has(img[src$="/1.png"]),.atlas-stage:has(img[src$="/6.png"]){width:min(100%,calc((100dvh - 186px)*1.5))}
+.atlas-image,.atlas-image img{position:absolute;inset:0;width:100%;height:100%;user-select:none}
+.atlas-image button{position:absolute;transform:translate(-50%,-50%);cursor:pointer;border-radius:5px}
+.atlas-image button:hover,.atlas-image button:focus-visible{outline:1px solid #65f3e4;background:#45ebdc18;box-shadow:0 0 12px #1ff5d745}
+.atlas-nav,.atlas-nav>div,.atlas-detail,.atlas-nav button,.atlas-detail button{display:flex;align-items:center;justify-content:center;gap:6px}
+.atlas-nav{padding:8px;background:#0b1622;border-block:1px solid #233043;flex-wrap:wrap}
+.atlas-nav button,.atlas-detail button{padding:7px 10px;cursor:pointer;border-radius:6px;border:1px solid #334456;background:#0d1d2b}
+.atlas-nav button:hover,.atlas-detail button:hover,.atlas-nav button[aria-pressed=true]{border-color:#38bcad;color:#acfff5;background:#103238}
+.atlas-nav>div{margin:0 10px}
+.atlas-detail{position:absolute;bottom:12px;left:50%;transform:translateX(-50%);border-radius:8px;border:1px solid #416269;background:#0a1827f5;padding:7px 10px;flex-wrap:wrap;width:max-content;max-width:95%}
+.atlas-detail strong{margin-inline:6px;color:#86edda}
+@container(max-width:1000px){.practice>header nav button{padding:7px}.practice>header nav{flex-wrap:wrap;justify-content:center;gap:3px}}
+@container(max-width:710px){
+ .practice>header nav{order:3;width:100%;justify-content:space-evenly}
+ .practice>header>button:last-child{margin-left:auto}
+ .atlas-window{flex:none;display:block}
+ .atlas-nav,.atlas-detail{font-size:12px}
+ .atlas-detail{position:static;transform:none;margin:8px auto}
+ .atlas-nav button{padding:6px}
+}

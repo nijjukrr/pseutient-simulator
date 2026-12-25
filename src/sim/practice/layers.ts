@@ -1,4 +1,5 @@
 export const layers={
+  Thorax:['Lung surface','Membrane','Underlying tissue','Airways & vessels','Deep field'],
   Brain:['Cortical surface','Membrane','Deep tissue','Vessels & cords','Deep field'],
   Heart:['Outer surface','Connective tissue','Muscle','Vessels','Deep field'],
   Body:['Skin','Subcutaneous fat','Muscle','Vessels & nerves','Deep field']

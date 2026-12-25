@@ -3,7 +3,7 @@ import * as T from 'three'
 import {attachTools} from './organTools'
 import type {SceneShellHandle} from '../shared/sceneShell'
 
-it.each([true,false])('keeps an uneven cut, snips and stitches on moving tissue (brain=%s)',brain=>{
+it.each(['brain','heart','lungs'])('keeps an uneven cut, snips and stitches on moving %s tissue',organ=>{
   const canvas=document.createElement('canvas')
   canvas.setPointerCapture=vi.fn()
   canvas.getBoundingClientRect=()=>new DOMRect(0,0,600,600)
@@ -13,7 +13,7 @@ it.each([true,false])('keeps an uneven cut, snips and stitches on moving tissue 
   const controls={target:new T.Vector3(),update:()=>camera.updateMatrixWorld()}
   const h={renderer:{domElement:canvas},camera,controls,resetCamera:vi.fn()} as unknown as SceneShellHandle
   const model=new T.Group(),report=vi.fn(),onCut=vi.fn()
-  const tools=attachTools(h,model,brain,report,onCut)
+  const tools=attachTools(h,model,organ==='brain',report,onCut,organ==='lungs')
   const plane=new T.Mesh(new T.PlaneGeometry(2,2,24,24),new T.MeshPhysicalMaterial())
   model.add(plane)
   tools.register(plane)

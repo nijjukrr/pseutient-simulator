@@ -6,7 +6,7 @@ import { signInWithDemoCredentials } from '../services/authService';
 import type { User } from '../types/domain';
 
 export const LoginView: React.FC<{ onSignedIn: (user: User) => void }> = ({ onSignedIn }) => {
-  const [page, setPage] = useState<'home' | 'login'>('home');
+  const [page, setPage] = useState<'home' | 'login'>(()=>/^#(respiratory|brain|heart|body)$/.test(window.location.hash)?'login':'home');
   const [email, setEmail] = useState('student@pseutient.demo');
   const [password, setPassword] = useState('Demo123!');
   const [error, setError] = useState<string | null>(null);

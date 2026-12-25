@@ -4,7 +4,6 @@ import { MirrorView } from './components/xr/MirrorView';
 
 const Practice = lazy(() => import('./sim/practice/Practice'));
 const DissectionModule = lazy(() => import('./sim/dissection/DissectionModule'));
-const AneurysmModule = lazy(() => import('./sim/aneurysm/AneurysmModule'));
 import { LayoutShell, type AppRoute } from './components/LayoutShell';
 import { LoginView } from './components/LoginView';
 import { AssessmentReportView } from './components/student/AssessmentReportView';
@@ -41,9 +40,19 @@ import type { ClinicalScenario, SimulationRecord, User } from './types/domain';
 const STUDENT_ONLY_ROUTES: AppRoute[] = ['cases', 'performance', 'profile', 'consultation'];
 const FACULTY_ONLY_ROUTES: AppRoute[] = ['case-management', 'students', 'reports', 'settings'];
 
+function entryRoute(): AppRoute {
+  switch (window.location.hash) {
+    case '#respiratory': return 'surgery-thorax';
+    case '#brain': return 'surgery-aneurysm';
+    case '#heart': return 'surgery-heart';
+    case '#body': return 'surgery-dissection';
+    default: return 'dashboard';
+  }
+}
+
 function AppContent() {
   const [user, setUser] = useState<User | null>(() => getSavedSession());
-  const [route, setRoute] = useState<AppRoute>('dashboard');
+  const [route, setRoute] = useState<AppRoute>(entryRoute);
   const [scenarios, setScenarios] = useState<ClinicalScenario[]>([]);
   const [simulations, setSimulations] = useState<SimulationRecord[]>([]);
   const [activeSimulationId, setActiveSimulationId] = useState<string | null>(null);
@@ -70,12 +79,14 @@ function AppContent() {
       setRoute('dashboard');
       return;
     }
+    const hash = {'surgery-thorax':'respiratory','surgery-aneurysm':'brain','surgery-heart':'heart','surgery-dissection':'body'}[nextRoute as string];
+    if (hash || entryRoute() !== 'dashboard') window.history.replaceState(null,'',window.location.pathname+window.location.search+(hash?'#'+hash:''));
     setRoute(nextRoute);
   };
 
   const handleSignIn = (signedInUser: User) => {
     setUser(signedInUser);
-    setRoute('dashboard');
+    setRoute(entryRoute());
     setActiveSimulationId(null);
     setSelectedReportId(null);
   };
@@ -297,6 +308,11 @@ function AppContent() {
       )}
 
       {/* XR & SURGERY ROUTES */}
+      {route === 'surgery-thorax' && (
+        <Suspense fallback={<div className="p-6 text-xs text-slate-500">Loading respiratory anatomy…</div>}>
+          <Practice region="Thorax" navigate={handleNavigate} />
+        </Suspense>
+      )}
       {route === 'surgery-dissection' && (
         <Suspense fallback={<div className="p-6 text-xs text-slate-500">Loading Dissection Simulator…</div>}>
           <Practice region="Body" navigate={handleNavigate}><DissectionModule onExit={() => handleNavigate('dashboard')} /></Practice>
@@ -308,8 +324,8 @@ function AppContent() {
         </Suspense>
       )}
       {route === 'surgery-aneurysm' && (
-        <Suspense fallback={<div className="p-6 text-xs text-slate-500">Loading Aneurysm Clipping Simulator…</div>}>
-          <Practice region="Brain" navigate={handleNavigate}><AneurysmModule onExit={() => handleNavigate('dashboard')} /></Practice>
+        <Suspense fallback={<div className="p-6 text-xs text-slate-500">Loading Brain Surgery…</div>}>
+          <Practice region="Brain" navigate={handleNavigate} />
         </Suspense>
       )}
       {route === 'xr-3d' && <Patient3DView scenarios={scenarios} />}

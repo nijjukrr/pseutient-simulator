@@ -7,7 +7,7 @@ vi.mock('./field',()=>({field:()=>({update:vi.fn(),show:vi.fn(),play:vi.fn(),dis
 vi.mock('./OrganStudy',()=>({OrganStudy:()=> <div>Moving model</div>}))
 afterEach(()=>{cleanup();vi.unstubAllGlobals()})
 
-it.each(['Brain','Body','Heart'] as const)('keeps all five %s operations selectable and completes a guided case',region=>{
+it.each(['Brain','Body','Heart','Thorax'] as const)('keeps all five %s operations selectable and completes a guided case',region=>{
   vi.stubGlobal('matchMedia',()=>({matches:false}))
   vi.stubGlobal('DOMPoint',class {
     x:number
@@ -19,6 +19,12 @@ it.each(['Brain','Body','Heart'] as const)('keeps all five %s operations selecta
   const button=(name:string)=>screen.getByRole('button',{name})
   const operation=screen.getByRole('combobox',{name:'Operation'})
   for(const item of cases[region])expect(operation.textContent).toContain(item.name)
+  if(region==='Brain'){
+    expect(screen.queryByRole('button',{name:'Vessel study'})).toBeNull()
+    fireEvent.click(button('Operate on brain'))
+    expect(screen.getByText('Moving model')).toBeTruthy()
+    fireEvent.click(button('Guided cases · 5'))
+  }
   fireEvent.change(operation,{target:{value:'1'}})
   expect(screen.getByText('Inspect the target')).toBeTruthy()
   fireEvent.click(button('Start case'))
