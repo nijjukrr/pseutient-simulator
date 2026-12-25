@@ -17,6 +17,9 @@ import {
   X,
   Stethoscope,
   Activity,
+  HeartPulse,
+  Brain,
+  Scissors,
 } from 'lucide-react';
 import type { User } from '../types/domain';
 import './dashboardExperience.css';
@@ -37,6 +40,9 @@ export type AppRoute =
   | 'xr-vr'
   | 'consultation'
   | 'surgery'
+  | 'surgery-dissection'
+  | 'surgery-pci'
+  | 'surgery-aneurysm'
   | 'report-detail';
 
 interface NavItem {
@@ -70,7 +76,10 @@ const XR_NAV: NavItem[] = [
 ];
 
 const SURGERY_NAV: NavItem[] = [
-  { id: 'surgery', label: 'Surgery', icon: Activity },
+  { id: 'surgery', label: 'Surgery Theatre', icon: Activity },
+  { id: 'surgery-dissection', label: 'Dissection Sim', icon: Scissors },
+  { id: 'surgery-pci', label: 'PCI Stenting', icon: HeartPulse },
+  { id: 'surgery-aneurysm', label: 'Aneurysm Clipping', icon: Brain },
 ];
 
 interface LayoutShellProps {

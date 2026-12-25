@@ -1,7 +1,11 @@
-import { useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { MirrorView } from './components/xr/MirrorView';
 import { SurgeryWorkspace } from './components/surgery/SurgeryWorkspace';
+
+const DissectionModule = lazy(() => import('./sim/dissection/DissectionModule'));
+const PciModule = lazy(() => import('./sim/pci/PciModule'));
+const AneurysmModule = lazy(() => import('./sim/aneurysm/AneurysmModule'));
 import { LayoutShell, type AppRoute } from './components/LayoutShell';
 import { LoginView } from './components/LoginView';
 import { AssessmentReportView } from './components/student/AssessmentReportView';
@@ -293,8 +297,23 @@ function AppContent() {
         />
       )}
 
-      {/* XR ROUTES */}
+      {/* XR & SURGERY ROUTES */}
       {route === 'surgery' && <SurgeryWorkspace />}
+      {route === 'surgery-dissection' && (
+        <Suspense fallback={<div className="p-6 text-xs text-slate-500">Loading Dissection Simulator…</div>}>
+          <DissectionModule onExit={() => handleNavigate('dashboard')} />
+        </Suspense>
+      )}
+      {route === 'surgery-pci' && (
+        <Suspense fallback={<div className="p-6 text-xs text-slate-500">Loading PCI Stenting Simulator…</div>}>
+          <PciModule onExit={() => handleNavigate('dashboard')} />
+        </Suspense>
+      )}
+      {route === 'surgery-aneurysm' && (
+        <Suspense fallback={<div className="p-6 text-xs text-slate-500">Loading Aneurysm Clipping Simulator…</div>}>
+          <AneurysmModule onExit={() => handleNavigate('dashboard')} />
+        </Suspense>
+      )}
       {route === 'xr-3d' && <Patient3DView scenarios={scenarios} />}
       {route === 'xr-mirror' && <MirrorView />}
       {route === 'xr-ar' && <ARDemonstrationView scenarios={scenarios} />}
