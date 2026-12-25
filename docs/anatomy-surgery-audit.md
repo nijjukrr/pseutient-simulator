@@ -1,5 +1,7 @@
 # Anatomy and virtual surgery: codebase audit and architecture proposal
 
+> Historical snapshot from the earlier surgery orientation branch state. See [the current dissection architecture review](dissection-architecture-review.md) for the later shared simulator and abdominal prototype audit.
+
 **Audit date:** 25 December 2026
 **Stable baseline:** `origin/main` at `d2c6428`
 **Review branch:** `feature/anatomy-surgery-foundation`
