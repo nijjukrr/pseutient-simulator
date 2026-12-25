@@ -3,15 +3,15 @@ import {pulse,rate} from './pulse'
 import { disposeObjectTree } from '../shared/sceneShell'
 import {seam,type Exercise,type Region,type Task} from './cases'
 
-function surface(region:Region,side:number){
+function surface(region:Region,side:number,layer=0){
   const canvas=document.createElement('canvas')
   canvas.width=512;canvas.height=1024
   const ctx=canvas.getContext('2d')!
   let seed=side+9
   const rand=()=> (seed=seed*16807%2147483647)/2147483647
-  ctx.fillStyle=region==='Brain'?'#e49f94':region==='Heart'?'#a73845':'#d38c6a'
+  ctx.fillStyle=region==='Brain'?'#efa99f':region==='Heart'?'#b94450':['#dc9273','#eda338','#ac3d37'][layer]
   ctx.fillRect(0,0,512,1024)
-  for(let i=0;i<18000;i++){
+  for(let i=0;i<44000;i++){
     ctx.fillStyle=rand()<.5?'#fff1dc1a':'#4a15241c'
     ctx.fillRect(rand()*512,rand()*1024,1+rand()*2,region==='Heart'?12:2)
   }
@@ -27,18 +27,34 @@ function surface(region:Region,side:number){
     ctx.lineWidth=w*.33;ctx.strokeStyle='#ffb19788';ctx.stroke()
     branch(x,y,angle-.5,w*.58);branch(x,y,angle+.44,w*.69)
   }
-  if(region!=='Body')for(let i=0;i<19;i++)branch(rand()*300,rand()*1024,(rand()-.5)*2,2+rand()*4)
+  if(region!=='Body')for(let i=0;i<24;i++)branch(rand()*310,rand()*1024,(rand()-.5)*3,1+rand()*3.1)
+  if(region==='Body'&&layer===1)for(let i=0;i<2100;i++){
+    const x=rand()*512,y=rand()*1024,r=4+rand()*12
+    const fill=ctx.createRadialGradient(x-3,y-3,1,x,y,r)
+    fill.addColorStop(0,'#ffe3a0');fill.addColorStop(.44,'#ffc044');fill.addColorStop(1,'#af471f')
+    ctx.fillStyle=fill;ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill()
+  }
+  if(layer===2)for(let i=0;i<1700;i++){
+    const y=rand()*1224
+    ctx.strokeStyle=rand()<.5?'#ffdbc62e':'#560c261e'
+    ctx.lineWidth=rand()*2;ctx.beginPath();ctx.moveTo(0,y)
+    ctx.bezierCurveTo(120,y-90,260,y-40,512,y-200);ctx.stroke()
+  }
+  const shadow=ctx.createLinearGradient(0,0,120,0)
+  shadow.addColorStop(0,'#41101077');shadow.addColorStop(.22,'#72202020');shadow.addColorStop(1,'#68142000')
+  ctx.fillStyle=shadow;ctx.fillRect(0,0,120,1024)
   const map=new T.CanvasTexture(canvas);map.colorSpace=T.SRGBColorSpace
   return map
 }
 
 export function field(canvas:HTMLCanvasElement,region:Region,c:Exercise,tasks:Task[]){
   const renderer=new T.WebGLRenderer({canvas,antialias:true})
-  const resolution=T.MathUtils.clamp(Math.round(canvas.clientWidth*devicePixelRatio*1.5),1024,1600)
+  const resolution=T.MathUtils.clamp(Math.round(canvas.clientWidth*devicePixelRatio*1.3),720,1120)
   renderer.setSize(resolution,resolution,false)
   const scene=new T.Scene(),camera=new T.OrthographicCamera(0,600,600,0,1,2000)
   camera.position.z=900
-  scene.background=new T.Color(0x401724)
+  const brain=region==='Brain',body=region==='Body'
+  scene.background=new T.Color(brain?0x251924:0x401724)
   scene.add(new T.HemisphereLight(0xfff4ed,0x512334,1.15))
   const key=new T.DirectionalLight(0xfff6e9,2.1);key.position.set(-3,5,7);scene.add(key)
   const light=new T.PointLight(0xffe5dc,34500,700);light.position.set(355,350,289);scene.add(light)
@@ -55,7 +71,7 @@ export function field(canvas:HTMLCanvasElement,region:Region,c:Exercise,tasks:Ta
     const curve=new T.CatmullRomCurve3(points.map(([x,y,z])=>new T.Vector3(x,600-y,z)))
     return mesh(new T.TubeGeometry(curve,44,radius,12),color)
   }
-  const bed=mesh(new T.PlaneGeometry(600,600,120,120),region==='Brain'?0x945659:0x84263c)
+  const bed=mesh(new T.PlaneGeometry(600,600,120,120),brain?0x372f3a:0xaf666b)
   const bedPoints=bed.geometry.attributes.position
   for(let i=0;i<bedPoints.count;i++){
     const a=bedPoints.getX(i),b=bedPoints.getY(i)
@@ -64,38 +80,71 @@ export function field(canvas:HTMLCanvasElement,region:Region,c:Exercise,tasks:Ta
   }
   bed.geometry.computeVertexNormals()
   bed.position.set(300,300,-81)
-  bed.material.map=surface(region,1)
+  bed.material.map=surface(region,1,2)
   bed.material.roughness=.65
   const {x,y}=c
-  const artery=line([[145,510,-16],[210,420,-12],[x,y+36,-9],[396,194,-15],[467,88,-18]],17,region==='Brain'?0xe79b92:0xcc4754)
+  const vessels=new T.Group()
+  scene.add(vessels)
+  const artery=line([[145,510,-16],[210,420,-12],[x,y+36,-9],[x+52,212,-15],[397,88,-18]],brain?24:12,brain?0xf3c4bd:0xcc343e)
+  vessels.add(artery)
   artery.material.onBeforeCompile=shader=>{
     shader.uniforms.beat=beat
     shader.vertexShader='uniform float beat;\n'+shader.vertexShader.replace('#include <begin_vertex>', 'vec3 transformed = position + normal * beat * 2.7;')
   }
   for(const d of [-1,1]){
-    line([[x+15*d,y+29,1],[x+52*d,y-30,0],[x+83*d,y-46,-6],[x+118*d,y-128,-15]],5,0xd97072)
-    line([[x+52*d,y-30,0],[x+81*d,y-12,0],[x+134*d,y-20,-15]],2,0xb45461)
+    vessels.add(line([[x+15*d,y+29,1],[x+52*d,y-30,0],[x+83*d,y-46,-6],[x+118*d,y-128,-15]],brain?6:4,brain?0xf1b2aa:0xd97072))
+    vessels.add(line([[x+52*d,y-30,0],[x+81*d,y-12,0],[x+134*d,y-20,-15]],2,brain?0xffc3b8:0xb45461))
   }
-  line([[419,514,-15],[390,404,-14],[x+14,y+32,-10],[218,188,-13],[170,80,-20]],12,region==='Brain'?0xffe1ca:0x40517e)
-  line([[x,y+36,-5],[x+69,y+39,-8],[458,342,-8]],7,0xdd6370)
+  vessels.add(line([[419,514,-25],[390,404,-29],[x+48,y+40,-32],[218,188,-36],[170,80,-29]],brain?16:10,brain?0xffede1:0x435790))
+  vessels.add(line([[x,y+36,-5],[x+69,y+39,-8],[458,342,-8]],brain?12:6,brain?0xf9c8c3:0xdd6370))
+  if(brain){
+    vessels.add(line([[218,100,-45],[260,195,-37],[290,290,-44],[252,394,-38],[284,486,-50]],13,0xfff0e1))
+    vessels.add(line([[198,312,8],[264,307,9],[x,y+16,3],[413,248,6]],5,0xf5afa3))
+  }
+  if(body)vessels.add(line([[213,180,-8],[245,237,-4],[266,309,-4],[256,389,-9],[278,453,-14]],5,0xffc953))
   const ring=/Valve|opening|defect/.test(c.target)
   const sample=ring?mesh(new T.TorusGeometry(38,12,16,60),0xe9ab98):oval(x,y,16,44,46,32,({
-    'Gallbladder':0x718646,'Clot':0x6a0d28,'Cyst':0xf4caa8,'Fluid pocket':0xe9ad56,'Vessel pouch':0xde394a
+    'Gallbladder':0x718646,'Clot':0x6a0d28,'Cyst':0xf4caa8,'Fluid pocket':0xe9ad56,'Vessel pouch':0xe49994
   } as Record<string,number>)[c.target]??0xcf7369)
   sample.position.set(x,600-y,16)
   if(c.target==='Appendix'||c.target==='Bowel segment'){
     sample.scale.setScalar(1)
     sample.geometry.dispose()
-    sample.geometry=new T.TubeGeometry(new T.CatmullRomCurve3([new T.Vector3(-40,38,0),new T.Vector3(8,8,0),new T.Vector3(0,-44,0)]),36,c.target==='Appendix'?15:32,16)
+    const curve=new T.CatmullRomCurve3([new T.Vector3(-40,38,0),new T.Vector3(8,8,0),new T.Vector3(0,-44,0)])
+    const radius=c.target==='Appendix'?15:32
+    sample.geometry=new T.TubeGeometry(curve,36,radius,16)
+    for(const t of [0,1]){
+      const cap=new T.Mesh(new T.SphereGeometry(radius,20,16),sample.material)
+      cap.position.copy(curve.getPoint(t))
+      sample.add(cap)
+    }
+  }
+  if(c.target==='Vessel pouch'){
+    // Taper the sac into a neck where it joins the curved vessel.
+    const p=sample.geometry.attributes.position
+    for(let i=0;i<p.count;i++){
+      const a=p.getX(i),b=p.getY(i),f=.55+.38*Math.tanh(2*b+.5)
+      p.setXYZ(i,a*f+.24*b,b*1.18+.16*a,p.getZ(i)*f)
+    }
+    sample.geometry.computeVertexNormals()
+    sample.material.roughness=.3
   }
   const initial=sample.scale.clone()
   const film=oval(x-8,y-10,54,58,51,5,0xffeadb)
+  const membrane=film.geometry.attributes.position
+  for(let i=0;i<membrane.count;i++){
+    const a=membrane.getX(i),b=membrane.getY(i)
+    membrane.setXYZ(i,a*(1+.24*Math.cos(b*5))+.17*b,b+.1*Math.sin(a*6),membrane.getZ(i)+.28*Math.sin(a*14+b*3))
+  }
+  film.geometry.computeVertexNormals()
   film.material.transparent=true;film.material.depthWrite=false;film.material.side=T.FrontSide
   const attachment=line([[x,y+23,43],[x,y+48,44],[x-12,y+78,29]],7,0xffad94)
   const graft=oval(x,y,58,49,40,6,0xe5cba5)
   const sheets=[-1,1].flatMap(d=>[0,1,2].map(layer=>{
-    const m=mesh(new T.PlaneGeometry(1,1,56,96),[0xffffff,region==='Body'?0xf2ae48:0xf4b4a5,0xb64648][layer])
-    m.material.roughness=.34
+    const m=mesh(new T.PlaneGeometry(1,1,56,96),body?0xffffff:[0xffffff,brain?0xffd5c6:0xf4b4a5,brain?0xd67c77:0xb64648][layer])
+    m.material.roughness=brain?.29:body&&layer===0?.63:.38
+    m.material.clearcoat=body?.09:.35
+    m.material.clearcoatRoughness=.26
     m.material.onBeforeCompile=shader=>{
       shader.uniforms.beat=beat
       shader.uniforms.amplitude={value:region==='Heart'?1:region==='Brain'?.23:.12}
@@ -106,7 +155,7 @@ export function field(canvas:HTMLCanvasElement,region:Region,c:Exercise,tasks:Ta
         transformed.z += 14.*wave;
       `)
     }
-    if(!layer)m.material.map=surface(region,d)
+    if(!layer||body)m.material.map=surface(region,d,layer)
     return {m,d,layer}
   }))
   const rest=new T.Vector3()
@@ -115,7 +164,7 @@ export function field(canvas:HTMLCanvasElement,region:Region,c:Exercise,tasks:Ta
     const progress=(kind:Task['kind'])=>done(kind)?1:tasks[step]?.kind===kind?fraction:0
     const closure=tasks.findIndex(t=>t.kind==='close')
     film.visible=c.actions.includes('release')&&!done('release')
-    film.material.opacity=.18*(1-progress('release'))
+    film.material.opacity=.19*(1-progress('release'))
     attachment.visible=c.actions.includes('divide')&&!done('divide')
     sample.visible=!done('remove')
     sample.scale.copy(initial).multiplyScalar(1-.7*progress('drain'))
@@ -132,11 +181,12 @@ export function field(canvas:HTMLCanvasElement,region:Region,c:Exercise,tasks:Ta
         let width=36+105*(step>pull?1:step===pull?fraction:0)
         if(step>=closure)width=42*(1-Math.min(1,Math.max(0,(step-closure+fraction)*105+115-h)/65))
         if(step===tasks.length)width=1
-        const gap=open*Math.max(0,width-layer*10)*Math.pow(Math.max(0,1-((h-300)/202)**2),.43)
+        const foldEdge=brain?Math.max(0,width-36)*(.19+.12*Math.sin(h*.041+d)+.055*Math.cos(h*.077)):0
+        const gap=open*Math.max(0,width-foldEdge-layer*(body?18:brain?4:10))*Math.pow(Math.max(0,1-((h-300)/202)**2),.43)
         for(let i=0;i<=56;i++){
           const u=i/56,offset=gap+(390-gap)*u
           const fold=Math.sin(h*.036+1.7*Math.sin(offset*.018+d)+.7*Math.cos(h*.051+offset*.031)+d)
-          const ripple=region==='Brain'?21*Math.sqrt(.04+Math.abs(fold))+4*Math.cos(offset*.05+h*.023):region==='Heart'?5*Math.cos(h*.045+offset*.023)+2*fold:0
+          const ripple=brain?37*Math.pow(.03+Math.abs(fold),.37)+8*Math.cos(offset*.05+h*.023):region==='Heart'?5*Math.cos(h*.045+offset*.023)+2*fold:layer?3*fold:5*Math.cos(offset*.027+h*.01)
           const z=102-layer*16+15*Math.sin(u*3.14)+ripple-13*Math.exp(-u*40)+open*10*Math.exp(-u*12)
           pos.setXYZ(j*57+i,seam(c,h)+d*offset,600-h,z)
         }
@@ -148,7 +198,7 @@ export function field(canvas:HTMLCanvasElement,region:Region,c:Exercise,tasks:Ta
   let frame=0,last=0,phase=0
   function tick(now:number){
     frame=requestAnimationFrame(tick)
-    if(now-last<30)return
+    if(now-last<40)return
     phase=(phase+Math.min(.08,(now-last)/1000)*rate/60)%1
     last=now
     beat.value=pulse(phase)
@@ -156,7 +206,12 @@ export function field(canvas:HTMLCanvasElement,region:Region,c:Exercise,tasks:Ta
     light.position.z=289-beat.value*(region==='Heart'?20:5)
     renderer.render(scene,camera)
   }
-  return {update,play(active:boolean){
+  return {update,show(hidden:number[]){
+    for(const {m,layer} of sheets)m.visible=!hidden.includes(layer)
+    vessels.visible=!hidden.includes(3)
+    bed.visible=!hidden.includes(4)
+    renderer.render(scene,camera)
+  },play(active:boolean){
     cancelAnimationFrame(frame)
     if(active){last=performance.now();frame=requestAnimationFrame(tick)}
   },dispose(){cancelAnimationFrame(frame);disposeObjectTree(scene);renderer.dispose()}}

@@ -137,6 +137,8 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({
     </div>
   );
 
+  if (activeRoute.startsWith('surgery-')) return <main className="min-h-screen bg-[#070e17]">{children}</main>
+
   const sidebarContent = (
     <div className="app-sidebar flex flex-col h-full">
       <div className="px-6 py-6 flex items-center justify-between">

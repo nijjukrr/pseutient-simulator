@@ -299,17 +299,17 @@ function AppContent() {
       {/* XR & SURGERY ROUTES */}
       {route === 'surgery-dissection' && (
         <Suspense fallback={<div className="p-6 text-xs text-slate-500">Loading Dissection Simulator…</div>}>
-          <Practice region="Body"><DissectionModule onExit={() => handleNavigate('dashboard')} /></Practice>
+          <Practice region="Body" navigate={handleNavigate}><DissectionModule onExit={() => handleNavigate('dashboard')} /></Practice>
         </Suspense>
       )}
       {route === 'surgery-heart' && (
         <Suspense fallback={<div className="p-6 text-xs text-slate-500">Loading Heart Surgery…</div>}>
-          <Practice region="Heart" />
+          <Practice region="Heart" navigate={handleNavigate} />
         </Suspense>
       )}
       {route === 'surgery-aneurysm' && (
         <Suspense fallback={<div className="p-6 text-xs text-slate-500">Loading Aneurysm Clipping Simulator…</div>}>
-          <Practice region="Brain"><AneurysmModule onExit={() => handleNavigate('dashboard')} /></Practice>
+          <Practice region="Brain" navigate={handleNavigate}><AneurysmModule onExit={() => handleNavigate('dashboard')} /></Practice>
         </Suspense>
       )}
       {route === 'xr-3d' && <Patient3DView scenarios={scenarios} />}
