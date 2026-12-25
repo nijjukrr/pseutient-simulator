@@ -16,7 +16,6 @@ import {
   Menu,
   X,
   Stethoscope,
-  Activity,
   HeartPulse,
   Brain,
   Scissors,
@@ -39,7 +38,6 @@ export type AppRoute =
   | 'xr-mirror'
   | 'xr-vr'
   | 'consultation'
-  | 'surgery'
   | 'surgery-dissection'
   | 'surgery-pci'
   | 'surgery-aneurysm'
@@ -76,7 +74,6 @@ const XR_NAV: NavItem[] = [
 ];
 
 const SURGERY_NAV: NavItem[] = [
-  { id: 'surgery', label: 'Surgery Theatre', icon: Activity },
   { id: 'surgery-dissection', label: 'Body Surgery', icon: Scissors },
   { id: 'surgery-pci', label: 'Heart Surgery', icon: HeartPulse },
   { id: 'surgery-aneurysm', label: 'Brain Surgery', icon: Brain },
@@ -166,7 +163,7 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({
 
       <nav className="flex-1 overflow-y-auto px-4 py-6" aria-label="Main navigation">
         {renderNavSection(user.role === 'faculty' ? 'Faculty' : 'Clinical Training', primaryNav)}
-        {renderNavSection('Operating Theatre', SURGERY_NAV)}
+        {renderNavSection('Surgery', SURGERY_NAV)}
         {renderNavSection('XR Experiences', XR_NAV)}
       </nav>
 

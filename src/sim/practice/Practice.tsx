@@ -2,6 +2,7 @@ import {useEffect,useRef,useState,type ReactNode,type PointerEvent} from 'react'
 import {Check,HelpCircle,Minus,Plus,RotateCcw,Maximize,Undo2} from 'lucide-react'
 import {cases,sequence,samples,advance,instruments,seam,type Point,type Region,type Exercise} from './cases'
 import {field} from './field'
+import {HeartStudy} from './HeartStudy'
 import './practice.css'
 
 function Instrument({tool,active}:{tool:string,active:boolean}){
@@ -17,7 +18,10 @@ function Instrument({tool,active}:{tool:string,active:boolean}){
     <circle cx="54" cy="0" r="4"/>
   </g>
 }
-function Session({region,c}:{region:Region,c:Exercise}){
+function Session({region,c,visible}:{region:Region,c:Exercise,visible:boolean}){
+  const [inspect,setInspect]=useState(false)
+  const [motion,setMotion]=useState(()=>!matchMedia('(prefers-reduced-motion: reduce)').matches)
+  const [magnification,setMagnification]=useState(1.5)
   const [tasks]=useState(()=>sequence(c))
   const [step,setStep]=useState(0),[tool,setTool]=useState<typeof instruments[number]>('Scalpel')
   const [help,setHelp]=useState(true),[zoom,setZoom]=useState(1),[note,setNote]=useState('')
@@ -34,7 +38,8 @@ function Session({region,c}:{region:Region,c:Exercise}){
     catch(reason){console.error(reason);queueMicrotask(()=>setError(true))}
     return ()=>view.current?.dispose()
   },[c,region,tasks])
-  useEffect(()=>view.current?.update(step,fraction),[step,fraction])
+  useEffect(()=>view.current?.update(inspect?6:step,inspect?0:fraction),[step,fraction,inspect])
+  useEffect(()=>view.current?.play(motion&&visible),[motion,visible])
   function cancel(){drag.current=null;setCount(0)}
   function jump(i:number){cancel();setStep(i);setNote('');setTool(tasks[i]?.tool??'Scalpel')}
   function point(e:PointerEvent<SVGSVGElement>):Point{
@@ -61,8 +66,10 @@ function Session({region,c}:{region:Region,c:Exercise}){
     }
   }
   const completed=tasks.slice(0,step)
-  const focus=task?.kind==='cut'?[300,300]:track[Math.floor(track.length/2)]??[300,300]
-  const size=600/zoom
+  const focus=inspect?[c.x,c.y]:task?.kind==='cut'?[300,300]:track[Math.floor(track.length/2)]??[300,300]
+  const scale=inspect?magnification:zoom
+  const size=600/scale
+  const adjust=(delta:number)=>inspect?setMagnification(Math.min(3,Math.max(1,scale+delta))):setZoom(Math.min(task?.kind==='cut'?1.25:2,Math.max(1,zoom+delta)))
   const origin=focus.map(v=>Math.min(600-size,Math.max(0,v-size/2)))
   const hint=task?'Drag '+task.tool+' from the mint dot to the white ring.':'All tasks complete.'
   return <div className="lab-grid">
@@ -71,7 +78,8 @@ function Session({region,c}:{region:Region,c:Exercise}){
     </div>
     <div className="lab-main">
       <div className="lab-field">
-        <canvas ref={canvas} style={{width:zoom*100+'%',height:zoom*100+'%',left:-origin[0]/size*100+'%',top:-origin[1]/size*100+'%'}}/>
+        <canvas ref={canvas} style={{width:scale*100+'%',height:scale*100+'%',left:-origin[0]/size*100+'%',top:-origin[1]/size*100+'%'}}/>
+        {!inspect&&
         <svg style={{pointerEvents:error?'none':'auto'}} viewBox={[...origin,size,size].join(' ')} aria-label="Operative field" onPointerDown={start} onPointerMove={e=>move(e)} onPointerUp={e=>move(e,true)} onPointerCancel={cancel}>
           <defs><linearGradient id="steel" x1="0" y1="0" x2="0" y2="1"><stop stopColor="#304758"/><stop offset=".28" stopColor="#bfd7e8"/><stop offset=".4" stopColor="white"/><stop offset=".65" stopColor="#889fac"/><stop offset="1" stopColor="#233948"/></linearGradient></defs>
           {step>0&&[220,300,380].map((h,i)=>step<=i+1?<path key={h} d={'M'+(seam(c,h)-43)+' '+h+'q43 11 86 0'} fill="none" stroke="#ffe5ce" strokeWidth="6"/>:null)}
@@ -86,31 +94,42 @@ function Session({region,c}:{region:Region,c:Exercise}){
             <circle cx={track[0][0]} cy={track[0][1]} r="17" stroke="#94ffe7" strokeWidth="2"><animate attributeName="r" values="14;23;14" dur="1.6s" repeatCount="indefinite"/></circle>
           </g>}
           {task&&<g transform={'translate('+tip.join(' ')+')'}><Instrument tool={tool} active={!!count}/></g>}
-        </svg>
+        </svg>}
         {error&&<p>3D view unavailable. Enable WebGL and reload.</p>}
       </div>
-      <div className="lab-tools">{instruments.map(t=><button key={t} aria-pressed={tool===t} onClick={()=>{cancel();setTool(t);setNote('')}}><svg viewBox="-15 -22 116 107"><Instrument tool={t} active={false}/></svg>{t}</button>)}</div>
+      {inspect?<div className="lab-caption">{c.target} · Inspection only</div>:<div className="lab-tools">{instruments.map(t=><button key={t} aria-pressed={tool===t} onClick={()=>{cancel();setTool(t);setNote('')}}><svg viewBox="-15 -22 116 107"><Instrument tool={t} active={false}/></svg>{t}</button>)}</div>}
     </div>
-    <div className="lab-mentor"><small>MENTOR　 {Math.round((step+fraction)/tasks.length*100)}%</small>
+    <div className="lab-mentor">
+      <small>MICROSCOPE</small>
+      <div className="lab-controls">
+        <button aria-pressed={inspect} onClick={()=>{cancel();setInspect(!inspect)}}>{inspect?'Resume practice':'Inspect target'}</button>
+        <button onClick={()=>setMotion(!motion)}>{motion?'Pause pulse':'Play pulse'}</button>
+      </div>
+      <div><button aria-label="Zoom out" onClick={()=>adjust(-.25)}><Minus size={14}/></button> {scale}× <button aria-label="Zoom in" onClick={()=>adjust(.25)}><Plus size={14}/></button></div>
+      {inspect?<p>Preview of the exposed target. Your practice step is saved while you inspect.</p>:<>
+      <small>MENTOR　 {Math.round((step+fraction)/tasks.length*100)}%</small>
       <progress value={step+fraction} max={tasks.length}/>
       <h3>{task?.title??'Case complete'}</h3>
       <p aria-live="polite">{note|| (help?hint:task?.tool??hint)}</p>
       <button aria-pressed={help} onClick={()=>{setHelp(!help);setNote('')}}><HelpCircle size={15}/> Help {help?'on':'off'}</button>
       {help&&task&&<p>{({cut:'Hold down and trace the curve to open the practice surface.',snip:'Cross one pale strand at a time.',pull:'Pull the edge outward and release at the ring.',close:'Draw across both edges to tighten the thread.'} as Record<string,string>)[task.kind]??'Follow the marked path on the '+c.target.toLowerCase()+'.'}</p>}
-      <div><button aria-label="Zoom out" onClick={()=>setZoom(Math.max(1,zoom-.25))}><Minus size={14}/></button> {zoom}× <button aria-label="Zoom in" onClick={()=>setZoom(Math.min(task?.kind==='cut'?1.25:2,zoom+.25))}><Plus size={14}/></button></div>
       <button disabled={!step} onClick={()=>{jump(step-1);setZoom(1)}}><Undo2 size={14}/> Undo</button>
       <button onClick={()=>{jump(0);setZoom(1)}}><RotateCcw size={14}/> Restart</button>
+      </>}
     </div>
   </div>
 }
 export default function Practice({region,children}:{region:Region,children:ReactNode}){
+  const [heart,setHeart]=useState(false)
   const [index,setIndex]=useState(0),[classic,setClassic]=useState(false)
   const root=useRef<HTMLElement>(null)
   return <section ref={root} className="practice">
-    <header><strong>{region} surgery</strong><select aria-label="Operation" value={index} onChange={e=>{setIndex(Number(e.target.value));setClassic(false)}}>{cases[region].map((c,i)=><option value={i} key={c.name}>{i+1}　{c.name}</option>)}</select>
-    <button onClick={()=>setClassic(!classic)}>{classic?'Guided operations':({Heart:'PCI stenting',Brain:'Vessel study',Body:'Atlas dissection'})[region]}</button>
+    <header><strong>{region} surgery</strong><select aria-label="Operation" value={index} onChange={e=>{setIndex(Number(e.target.value));setClassic(false);setHeart(false)}}>{cases[region].map((c,i)=><option value={i} key={c.name}>{i+1}　{c.name}</option>)}</select>
+    {region==='Heart'&&<button className="heart-toggle" onClick={()=>setHeart(!heart)}>{heart?'Back to case':'Beating heart'}</button>}
+    {!heart&&<button onClick={()=>setClassic(!classic)}>{classic?'Guided operations':({Heart:'PCI stenting',Brain:'Vessel study',Body:'Atlas dissection'})[region]}</button>}
     <button aria-label="Fullscreen" onClick={()=>document.fullscreenElement?document.exitFullscreen():root.current?.requestFullscreen()}><Maximize size={16}/></button></header>
-    {classic?<div className="bg-white p-3 text-slate-900">{children}</div>:<Session key={region+index} region={region} c={cases[region][index]}/>}
+    {heart&&<HeartStudy/>}
+    <div hidden={heart}>{classic?<div className="bg-white p-3 text-slate-900">{children}</div>:<Session key={region+index} region={region} c={cases[region][index]} visible={!heart}/>}</div>
     <footer>Practice model · Simplified anatomy and gestures for simulation only</footer>
   </section>
 }

@@ -1,7 +1,6 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { MirrorView } from './components/xr/MirrorView';
-import { SurgeryWorkspace } from './components/surgery/SurgeryWorkspace';
 
 const Practice = lazy(() => import('./sim/practice/Practice'));
 const DissectionModule = lazy(() => import('./sim/dissection/DissectionModule'));
@@ -299,7 +298,6 @@ function AppContent() {
       )}
 
       {/* XR & SURGERY ROUTES */}
-      {route === 'surgery' && <SurgeryWorkspace />}
       {route === 'surgery-dissection' && (
         <Suspense fallback={<div className="p-6 text-xs text-slate-500">Loading Dissection Simulator…</div>}>
           <Practice region="Body"><DissectionModule onExit={() => handleNavigate('dashboard')} /></Practice>

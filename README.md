@@ -38,7 +38,6 @@ Open the local URL printed by Vite (typically `http://localhost:5173`).
 - **Clinical Examination & Investigation Modules:** Predefined vital signs, focused exams, and searchable investigation catalogue with recorded timestamps.
 - **Diagnosis & Deterministic Assessment Engine:** Weighted 6-category rubric (History 20%, Communication 15%, Examination 15%, Investigations 15%, Diagnostic Reasoning 20%, Management 15%) generating traceable provisional reports.
 - **Faculty Portal:** Real calculated metrics, Case Management (create, edit, draft, approve/reject with explicit validation status), Student roster, and Simulation/Transcript inspection.
-- **Surgery foundation:** A separate Surgery area in both portals with an orbitable operating theatre, patient surface model on a table, illustrative doctor and nurse, camera views, and a click-to-inspect surface pointer. The instrument tray and training path show which interactions require reviewed procedure assets.
 - **Interactive surgery prototypes:** Dissection Sim has a drag-based scalpel skin opening, a separate scissors pass through the model subcutaneous plane, a later scalpel pass through fascia, a retractor target near the incision, and probe/forceps selection over the Z-Anatomy abdominal atlas. Aneurysm Clipping has a schematic microscope scene with scissors, probe, dissector, clip, and visual check stages. PCI Stenting has an orbitable schematic heart with guide/wire sliders, contrast, balloon, stent, and visual flow stages. Each scene has a stage checklist, mentor prompts, and reset controls.
 - **Voice & 3D/XR Demonstrations:**
   - Browser Web Speech API input/playback with graceful fallback to text chat.
@@ -49,7 +48,9 @@ Open the local URL printed by Vite (typically `http://localhost:5173`).
 
 ## Guided surgery practice
 
-Under Operating Theatre, choose Brain Surgery, Heart Surgery or Body Surgery. Each section offers five exercises. Help displays a mint starting point, a dashed path and a white endpoint. Drag along the guide in a single stroke. Use Undo to repeat a task or Restart to begin again. Changing cases or views clears the exercise.
+Under Surgery, choose Brain Surgery, Heart Surgery or Body Surgery. Each section offers five exercises. Help displays a mint starting point, a dashed path and a white endpoint. Drag along the guide in a single stroke. Use Undo to repeat a task or Restart to begin again. Changing cases or views clears the exercise.
+
+Use **Inspect target** to preview the exposed field at up to 3× magnification and **Resume practice** to return to your step. In Heart Surgery, **Beating heart** opens a rotatable Z-Anatomy model with illustrative motion, pause and half-speed playback.
 
 Each exercise shares a guided opening, three scissors passes, two retractor pulls and three closing stitches. The target and intervening tasks vary by case. The instrument overlays and animated surfaces illustrate gesture progress. The additional PCI, vessel and atlas views remain accessible in the header.
 

@@ -1,3 +1,4 @@
+import {pulse, rate} from '../practice/pulse';
 import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { createSceneShell, type SceneShellHandle } from '../shared/sceneShell';
@@ -21,7 +22,7 @@ function sceneContent(handle:SceneShellHandle,parts:React.MutableRefObject<Recor
   const key=new THREE.DirectionalLight(0xffffff,2.3);key.position.set(3,3,5);scene.add(key);
   const fill=new THREE.PointLight(0xff324b,35,6);fill.position.set(-2,-1,2);scene.add(fill);
   const body=new THREE.Mesh(new THREE.SphereGeometry(1,48,32),new THREE.MeshPhysicalMaterial({color:0xaa3644,roughness:.48,clearcoat:.35}));body.scale.set(.85,1.15,.58);body.rotation.z=.23;body.position.set(.15,-.28,-.26);scene.add(body);parts.current.body=body;
-  const tip=new THREE.Mesh(new THREE.SphereGeometry(.58,32,20),new THREE.MeshStandardMaterial({color:0x9d2636,roughness:.55}));tip.scale.set(.65,.9,.6);tip.position.set(.39,-1.05,-.24);tip.rotation.z=.25;scene.add(tip);
+  const tip=new THREE.Mesh(new THREE.SphereGeometry(.58,32,20),new THREE.MeshStandardMaterial({color:0x9d2636,roughness:.55}));tip.scale.set(.65,.9,.6);tip.position.set(.39,-1.05,-.24);tip.rotation.z=.25;scene.add(tip);parts.current.tip=tip;
   const aorta=tube([new THREE.Vector3(-.35,.46,-.35),new THREE.Vector3(-.47,1.42,-.3),new THREE.Vector3(.25,1.75,-.32),new THREE.Vector3(.92,1.39,-.38),new THREE.Vector3(.9,.65,-.44)],.16,0xc84147);scene.add(aorta);
   const coronary=tube(path,.047,0xc8273a);scene.add(coronary);
   const contrast=tube(path.map(p=>p.clone().add(new THREE.Vector3(0,0,.055))),.017,0xffe3a2);contrast.visible=false;scene.add(contrast);parts.current.contrast=contrast;
@@ -47,7 +48,16 @@ export default function PciModule({onExit}:{onExit?:()=>void}){
   const [notice,setNotice]=useState<string|null>(null);
   useEffect(()=>{
     if(!mount.current)return;
-    const h=createSceneShell({container:mount.current,background:0x0b111d,cameraPosition:[0,0,4.5],cameraTarget:[0,0,0],minDistance:2.4,maxDistance:7,onUnavailable:setNotice,onContextLost:()=>setNotice('WebGL context lost. Reload this view.'),onFrame:(_dt,t)=>{if(parts.current.body)parts.current.body.scale.set(.85*(1+.012*Math.sin(t*4.7)),1.15*(1+.015*Math.sin(t*4.7)),.58);if(parts.current.narrowing)parts.current.narrowing.scale.setScalar(1+.07*Math.sin(t*3));}});
+    const h=createSceneShell({container:mount.current,background:0x0b111d,cameraPosition:[0,0,4.5],cameraTarget:[0,0,0],minDistance:2.4,maxDistance:7,onUnavailable:setNotice,onContextLost:()=>setNotice('WebGL context lost. Reload this view.'),onFrame:(_dt,t)=>{
+      const beat=pulse(t*rate/60%1)
+      const {body,tip,narrowing}=parts.current
+      if(body)body.scale.set(.85*(1-.07*beat),1.15*(1-.05*beat),.58*(1-.09*beat))
+      if(tip){
+        tip.position.y=-1.05+.08*beat
+        tip.scale.set(.65-.05*beat,.9-.06*beat,.6-.04*beat)
+      }
+      if(narrowing)narrowing.scale.setScalar(1+.07*beat)
+    }});
     if(!h)return;shell.current=h;sceneContent(h,parts);
     return()=>{h.dispose();shell.current=null;parts.current={}};
   },[]);
