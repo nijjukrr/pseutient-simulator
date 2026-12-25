@@ -77,9 +77,9 @@ const XR_NAV: NavItem[] = [
 
 const SURGERY_NAV: NavItem[] = [
   { id: 'surgery', label: 'Surgery Theatre', icon: Activity },
-  { id: 'surgery-dissection', label: 'Dissection Sim', icon: Scissors },
-  { id: 'surgery-pci', label: 'PCI Stenting', icon: HeartPulse },
-  { id: 'surgery-aneurysm', label: 'Aneurysm Clipping', icon: Brain },
+  { id: 'surgery-dissection', label: 'Body Surgery', icon: Scissors },
+  { id: 'surgery-pci', label: 'Heart Surgery', icon: HeartPulse },
+  { id: 'surgery-aneurysm', label: 'Brain Surgery', icon: Brain },
 ];
 
 interface LayoutShellProps {

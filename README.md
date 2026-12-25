@@ -47,6 +47,12 @@ Open the local URL printed by Vite (typically `http://localhost:5173`).
   - AR Demonstration (honest WebXR check + camera-overlay demonstration).
   - VR Demonstration (honest WebXR headset check + desktop 3D room preview).
 
+## Guided surgery practice
+
+Under Operating Theatre, choose Brain Surgery, Heart Surgery or Body Surgery. Each section offers five exercises. Help displays a mint starting point, a dashed path and a white endpoint. Drag along the guide in a single stroke. Use Undo to repeat a task or Restart to begin again. Changing cases or views clears the exercise.
+
+Each exercise shares a guided opening, three scissors passes, two retractor pulls and three closing stitches. The target and intervening tasks vary by case. The instrument overlays and animated surfaces illustrate gesture progress. The additional PCI, vessel and atlas views remain accessible in the header.
+
 ## X-Ray Mirror
 
 Open **XR Experiences → X-Ray Mirror** in either portal. Vite builds the separate viewer at `xray-mirror/index.html`. Only this view loads the anatomy data. Use localhost or HTTPS and allow camera access after pressing **Start camera**. **Open video** uses a local clip. The mirror does not request the microphone, save frames, or send video to a server.
@@ -65,5 +71,5 @@ Adapted from [Hashem Al-Ghaili's X-Ray Mirror](https://github.com/Hashem-Al-Ghai
 - Without `VITE_LLM_PROXY_URL` configured, patient conversation uses the deterministic topic-matching engine.
 - AR/VR views depend on browser/device WebXR hardware; on standard desktop browsers they present clearly labelled camera-overlay and desktop 3D room previews.
 - The Z-Anatomy atlas is an adult male reference. External body models are separate and are not registered to the atlas. Female internal anatomy, a transparent body overlay, cross sections, physiological animation and patient-specific organ findings are not implemented.
-- The operating theatre and three focused modules are educational interaction prototypes. Abdominal outer tissue is procedural geometry over the atlas; brain and heart scenes are original schematic geometry. Cutting does not deform or physically separate tissue, and the heart device path and flow visualization are fixed illustrations. Suturing, realistic instrument physics, detailed procedure assessment, and faculty-reviewed surgical content are not implemented. The staff are illustrative 3D figures.
+- The guided exercises use procedural models and prescribed paths. Surface movement and stitch placement are simplified visual effects. Tissue forces, knot mechanics and patient physiology are not simulated. The exercises have no clinical validation.
 - The atlas includes components with non-commercial license terms. See [asset license notice](public/licenses/anatomy-assets.md) before redistributing it. Anatomical content remains pending qualified faculty validation.
