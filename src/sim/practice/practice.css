@@ -3,13 +3,21 @@
 .practice>header,.practice>footer{display:flex;align-items:center;gap:10px;padding:14px 18px;background:#111e2c;flex-wrap:wrap}
 .practice>header strong{font-size:17px;color:white;margin-right:auto}
 .practice>footer{color:#a6bac6;font-size:11px}
-.practice>header select,.practice>header button,.heart-study button,.lab-grid button{cursor:pointer;background:#182a3a;border:1px solid #344857;padding:8px;color:#d5e5ef;border-radius:7px;display:inline-flex;align-items:center;justify-content:center;gap:5px}
+.practice>header select,.practice>header button,.lab-grid button{cursor:pointer;background:#182a3a;border:1px solid #344857;padding:8px;color:#d5e5ef;border-radius:7px;display:inline-flex;align-items:center;justify-content:center;gap:5px}
 .practice>header .heart-toggle,.lab-controls button:first-child{background:#11504c;border-color:#2c9f90;color:#d4fff4}
-.heart-study{position:relative;background:#050b13}
-.heart-study aside{position:absolute;top:18px;left:18px;padding:14px;border:1px solid #294456;background:#091622d9;border-radius:12px}
-.heart-study small,.lab-caption{color:#6cebd0;letter-spacing:1px}
-.heart-study h3{font-size:20px;font-weight:700}
-.heart-study button{margin:10px 4px 0 0}
+.organ-field{position:relative;height:clamp(320px,calc(100dvh - 285px),900px);overflow:hidden}
+.organ-field>div:first-child{height:100%;touch-action:none}
+.organ-tip{position:absolute;inset:0;pointer-events:none;overflow:visible;opacity:0}
+.organ-status{position:absolute;top:14px;left:16px;pointer-events:none;font:12px monospace;color:#96f0df}
+.organ-bar{display:flex;align-items:center;gap:7px;padding:10px 16px;flex-wrap:wrap}
+.organ-bar strong{color:#66ebd1}
+.organ-bar span{flex:1 1 220px}
+.organ-bar button{cursor:pointer;border:1px solid #344857;background:#182a3a;padding:7px 12px;border-radius:7px}
+.organ-bar button:disabled{opacity:.5;cursor:default}
+.organ-bar button[aria-pressed=true]{background:#124942;border-color:#64e8d2;color:#92ffe8}
+.operating canvas{cursor:crosshair}
+.rotating canvas{cursor:grab}
+.lab-caption{color:#6cebd0;letter-spacing:1px}
 .lab-caption{text-align:center;padding:14px}
 .lab-controls{display:flex;flex-wrap:wrap}
 .app-shell main:has(.practice){max-width:none;padding:8px;background:#080f18}

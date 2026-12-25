@@ -2,22 +2,10 @@ import {useEffect,useRef,useState,type ReactNode,type PointerEvent} from 'react'
 import {Check,HelpCircle,Minus,Plus,RotateCcw,Maximize,Undo2} from 'lucide-react'
 import {cases,sequence,samples,advance,instruments,seam,type Point,type Region,type Exercise} from './cases'
 import {field} from './field'
-import {HeartStudy} from './HeartStudy'
+import {OrganStudy} from './OrganStudy'
 import './practice.css'
 
-function Instrument({tool,active}:{tool:string,active:boolean}){
-  const jaws=['Scissors','Forceps','Clip'].includes(tool)
-  return <g transform="rotate(40)" fill="url(#steel)" stroke="#546373" strokeWidth=".8">
-    <path d="M51 -5 L114 -9 310 -14 310 14 114 9 51 5Z"/>
-    {Array.from({length:12},(_,i)=><path key={i} d={'M'+(122+i*6)+' -8v16'} opacity=".55"/>)}
-    {jaws?[-1,1].map(d=><path key={d} transform={'rotate('+d*(active?2:12)+' 53 0)'} d="M0 0 Q14 -6 54 -4 L102 4 101 8 54 3Z"/>):
-    tool==='Scalpel'?<path d="M0 0 Q16 -17 46 -12 L79 -5 77 4 26 5Z"/>:
-    tool==='Needle'?<path d="M0 0 Q2 32 55 0 Q5 24 0 0"/>:
-    tool==='Retractor'?<path d="M0 -21H13V-5H68V5H13V21H0Z"/>:
-    <rect x="0" y="-5" width="68" height="10" rx="5"/>}
-    <circle cx="54" cy="0" r="4"/>
-  </g>
-}
+import {Instrument} from './Instrument'
 function Session({region,c,visible}:{region:Region,c:Exercise,visible:boolean}){
   const [inspect,setInspect]=useState(false)
   const [motion,setMotion]=useState(()=>!matchMedia('(prefers-reduced-motion: reduce)').matches)
@@ -120,16 +108,16 @@ function Session({region,c,visible}:{region:Region,c:Exercise,visible:boolean}){
   </div>
 }
 export default function Practice({region,children}:{region:Region,children?:ReactNode}){
-  const [heart,setHeart]=useState(false)
+  const [direct,setDirect]=useState(region!=='Body')
   const [index,setIndex]=useState(0),[classic,setClassic]=useState(false)
   const root=useRef<HTMLElement>(null)
   return <section ref={root} className="practice">
-    <header><strong>{region} surgery</strong><select aria-label="Operation" value={index} onChange={e=>{setIndex(Number(e.target.value));setClassic(false);setHeart(false)}}>{cases[region].map((c,i)=><option value={i} key={c.name}>{i+1}　{c.name}</option>)}</select>
-    {region==='Heart'&&<button className="heart-toggle" onClick={()=>setHeart(!heart)}>{heart?'Back to case':'Beating heart'}</button>}
-    {children&&<button onClick={()=>setClassic(!classic)}>{classic?'Guided operations':region==='Brain'?'Vessel study':'Atlas dissection'}</button>}
+    <header><strong>{region} surgery</strong>{direct?<span>Surface practice</span>:<select aria-label="Operation" value={index} onChange={e=>{setIndex(Number(e.target.value));setClassic(false);setDirect(false)}}>{cases[region].map((c,i)=><option value={i} key={c.name}>{i+1}　{c.name}</option>)}</select>}
+    {region!=='Body'&&<button className="heart-toggle" onClick={()=>{setClassic(false);setDirect(!direct)}}>{direct?'Guided cases':region==='Heart'?'Operate on beating heart':'Operate on brain'}</button>}
+    {!direct&&children&&<button onClick={()=>setClassic(!classic)}>{classic?'Guided operations':region==='Brain'?'Vessel study':'Atlas dissection'}</button>}
     <button aria-label="Fullscreen" onClick={()=>document.fullscreenElement?document.exitFullscreen():root.current?.requestFullscreen()}><Maximize size={16}/></button></header>
-    {heart&&<HeartStudy/>}
-    <div hidden={heart}>{classic?<div className="bg-white p-3 text-slate-900">{children}</div>:<Session key={region+index} region={region} c={cases[region][index]} visible={!heart}/>}</div>
+    {direct&&<OrganStudy key={region} brain={region==='Brain'}/>}
+    {!direct&&<div>{classic?<div className="bg-white p-3 text-slate-900">{children}</div>:<Session key={region+index} region={region} c={cases[region][index]} visible/>}</div>}
     <footer>Practice model · Simplified anatomy and gestures for simulation only</footer>
   </section>
 }
