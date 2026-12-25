@@ -5,7 +5,7 @@
  * and evaluation logic remain inside each module's own directory.
  */
 
-export type SimModuleId = 'dissection' | 'pci' | 'aneurysm';
+export type SimModuleId = 'dissection' | 'heart' | 'aneurysm';
 
 export type SimFeedbackLevel = 'info' | 'ok' | 'warn' | 'danger';
 

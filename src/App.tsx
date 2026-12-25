@@ -4,7 +4,6 @@ import { MirrorView } from './components/xr/MirrorView';
 
 const Practice = lazy(() => import('./sim/practice/Practice'));
 const DissectionModule = lazy(() => import('./sim/dissection/DissectionModule'));
-const PciModule = lazy(() => import('./sim/pci/PciModule'));
 const AneurysmModule = lazy(() => import('./sim/aneurysm/AneurysmModule'));
 import { LayoutShell, type AppRoute } from './components/LayoutShell';
 import { LoginView } from './components/LoginView';
@@ -303,9 +302,9 @@ function AppContent() {
           <Practice region="Body"><DissectionModule onExit={() => handleNavigate('dashboard')} /></Practice>
         </Suspense>
       )}
-      {route === 'surgery-pci' && (
-        <Suspense fallback={<div className="p-6 text-xs text-slate-500">Loading PCI Stenting Simulator…</div>}>
-          <Practice region="Heart"><PciModule onExit={() => handleNavigate('dashboard')} /></Practice>
+      {route === 'surgery-heart' && (
+        <Suspense fallback={<div className="p-6 text-xs text-slate-500">Loading Heart Surgery…</div>}>
+          <Practice region="Heart" />
         </Suspense>
       )}
       {route === 'surgery-aneurysm' && (

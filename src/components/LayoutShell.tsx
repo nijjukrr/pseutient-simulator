@@ -39,7 +39,7 @@ export type AppRoute =
   | 'xr-vr'
   | 'consultation'
   | 'surgery-dissection'
-  | 'surgery-pci'
+  | 'surgery-heart'
   | 'surgery-aneurysm'
   | 'report-detail';
 
@@ -75,7 +75,7 @@ const XR_NAV: NavItem[] = [
 
 const SURGERY_NAV: NavItem[] = [
   { id: 'surgery-dissection', label: 'Body Surgery', icon: Scissors },
-  { id: 'surgery-pci', label: 'Heart Surgery', icon: HeartPulse },
+  { id: 'surgery-heart', label: 'Heart Surgery', icon: HeartPulse },
   { id: 'surgery-aneurysm', label: 'Brain Surgery', icon: Brain },
 ];
 

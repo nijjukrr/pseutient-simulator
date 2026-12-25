@@ -119,14 +119,14 @@ function Session({region,c,visible}:{region:Region,c:Exercise,visible:boolean}){
     </div>
   </div>
 }
-export default function Practice({region,children}:{region:Region,children:ReactNode}){
+export default function Practice({region,children}:{region:Region,children?:ReactNode}){
   const [heart,setHeart]=useState(false)
   const [index,setIndex]=useState(0),[classic,setClassic]=useState(false)
   const root=useRef<HTMLElement>(null)
   return <section ref={root} className="practice">
     <header><strong>{region} surgery</strong><select aria-label="Operation" value={index} onChange={e=>{setIndex(Number(e.target.value));setClassic(false);setHeart(false)}}>{cases[region].map((c,i)=><option value={i} key={c.name}>{i+1}　{c.name}</option>)}</select>
     {region==='Heart'&&<button className="heart-toggle" onClick={()=>setHeart(!heart)}>{heart?'Back to case':'Beating heart'}</button>}
-    {!heart&&<button onClick={()=>setClassic(!classic)}>{classic?'Guided operations':({Heart:'PCI stenting',Brain:'Vessel study',Body:'Atlas dissection'})[region]}</button>}
+    {children&&<button onClick={()=>setClassic(!classic)}>{classic?'Guided operations':region==='Brain'?'Vessel study':'Atlas dissection'}</button>}
     <button aria-label="Fullscreen" onClick={()=>document.fullscreenElement?document.exitFullscreen():root.current?.requestFullscreen()}><Maximize size={16}/></button></header>
     {heart&&<HeartStudy/>}
     <div hidden={heart}>{classic?<div className="bg-white p-3 text-slate-900">{children}</div>:<Session key={region+index} region={region} c={cases[region][index]} visible={!heart}/>}</div>

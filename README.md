@@ -38,7 +38,7 @@ Open the local URL printed by Vite (typically `http://localhost:5173`).
 - **Clinical Examination & Investigation Modules:** Predefined vital signs, focused exams, and searchable investigation catalogue with recorded timestamps.
 - **Diagnosis & Deterministic Assessment Engine:** Weighted 6-category rubric (History 20%, Communication 15%, Examination 15%, Investigations 15%, Diagnostic Reasoning 20%, Management 15%) generating traceable provisional reports.
 - **Faculty Portal:** Real calculated metrics, Case Management (create, edit, draft, approve/reject with explicit validation status), Student roster, and Simulation/Transcript inspection.
-- **Interactive surgery prototypes:** Dissection Sim has a drag-based scalpel skin opening, a separate scissors pass through the model subcutaneous plane, a later scalpel pass through fascia, a retractor target near the incision, and probe/forceps selection over the Z-Anatomy abdominal atlas. Aneurysm Clipping has a schematic microscope scene with scissors, probe, dissector, clip, and visual check stages. PCI Stenting has an orbitable schematic heart with guide/wire sliders, contrast, balloon, stent, and visual flow stages. Each scene has a stage checklist, mentor prompts, and reset controls.
+- **Interactive surgery prototypes:** Dissection Sim has a drag-based scalpel skin opening, a separate scissors pass through the model subcutaneous plane, a later scalpel pass through fascia, a retractor target near the incision, and probe/forceps selection over the Z-Anatomy abdominal atlas. Aneurysm Clipping has a schematic microscope scene with scissors, probe, dissector, clip, and visual check stages. Each scene has a stage checklist, mentor prompts, and reset controls.
 - **Voice & 3D/XR Demonstrations:**
   - Browser Web Speech API input/playback with graceful fallback to text chat.
   - Anatomy Explorer with separate external male/female body views and a registered adult male Z-Anatomy atlas. The atlas contains real named organ, cardiovascular, nervous, skeletal, muscular, joint and lymphatic meshes. Search, mesh selection, system visibility, opacity, isolation, orbit, pan, zoom, camera presets and fullscreen are available.
@@ -52,7 +52,7 @@ Under Surgery, choose Brain Surgery, Heart Surgery or Body Surgery. Each section
 
 Use **Inspect target** to preview the exposed field at up to 3× magnification and **Resume practice** to return to your step. In Heart Surgery, **Beating heart** opens a rotatable Z-Anatomy model with illustrative motion, pause and half-speed playback.
 
-Each exercise shares a guided opening, three scissors passes, two retractor pulls and three closing stitches. The target and intervening tasks vary by case. The instrument overlays and animated surfaces illustrate gesture progress. The additional PCI, vessel and atlas views remain accessible in the header.
+Each exercise shares a guided opening, three scissors passes, two retractor pulls and three closing stitches. The target and intervening tasks vary by case. The instrument overlays and animated surfaces illustrate gesture progress. The additional heart, vessel and atlas views remain accessible in the header.
 
 ## X-Ray Mirror
 
