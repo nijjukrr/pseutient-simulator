@@ -40,7 +40,7 @@ export function createInitialDissectionState(): DissectionState {
     identifiedDeep: [],
     lastFeedback: {
       level: 'info',
-      text: 'Select Scalpel (1) and click the anterior abdominal skin to begin the midline incision.',
+      text: 'Select Scalpel (1), then drag a deliberate line down the practice skin surface.',
     },
   };
 }
@@ -103,6 +103,18 @@ export function applyToolToTissuePlane(
       lastFeedback: {
         level: 'warn',
         text: `Safety guard: cutting tool blocked on ${targetLayer}. Switch to Probe or Forceps to inspect.`,
+      },
+    };
+  }
+
+  const expectedLayer: DissectionLayerId[] = ['skin', 'subcutaneous', 'fascia'];
+  const expectedTool: DissectionToolId[] = ['scalpel', 'scissors', 'scalpel'];
+  if (state.incisionDepth < 3 && (targetLayer !== expectedLayer[state.incisionDepth] || tool !== expectedTool[state.incisionDepth])) {
+    return {
+      ...state,
+      lastFeedback: {
+        level: 'warn',
+        text: `This stage needs ${expectedTool[state.incisionDepth]} on ${expectedLayer[state.incisionDepth]}.`,
       },
     };
   }

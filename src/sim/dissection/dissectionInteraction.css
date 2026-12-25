@@ -1,0 +1,5 @@
+.dissection-viewport canvas{touch-action:none;cursor:crosshair}
+.dissection-tool-cursor{position:absolute;z-index:3;top:0;left:0;opacity:0;transform:translate(8px,-28px) rotate(-28deg);pointer-events:none;color:#e9f8fa;background:#123039e8;border:1px solid #8cc7c5;border-radius:10px;padding:9px;box-shadow:0 7px 25px #072a3266;transition:opacity .12s ease}
+.dissection-tool-cursor.tool-scissors{color:#ffd59f;transform:translate(8px,-29px) rotate(20deg)}
+.dissection-tool-cursor.tool-retractor{color:#b7e8ed;transform:translate(8px,-29px)}
+.dissection-tool-cursor.tool-forceps,.dissection-tool-cursor.tool-probe{color:#b4e8ce;transform:translate(8px,-29px)}

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { Eye, EyeOff, Layers, Scissors } from 'lucide-react';
+import { Eye, EyeOff, Scissors, PenLine, MoveHorizontal, Hand, ScanSearch } from 'lucide-react';
 import { createSceneShell, type SceneShellHandle } from '../shared/sceneShell';
 import { completeSubTask, createStageState, resetStageState } from '../shared/stageEngine';
 import { MentorPanel } from '../shared/ui/MentorPanel';
@@ -20,20 +20,45 @@ import {
   applyToolToTissuePlane,
   createInitialDissectionState,
   recordStructureSelection,
-  revealNextLayer,
   setOuterFadeOpacity,
   toggleLayerVisibility,
   type DissectionState,
 } from './dissectionEngine';
+import { distanceToStroke, isValidTrainingStroke, type UvPoint } from './strokeGeometry';
+import './dissectionInteraction.css';
 
 const ATLAS_PATH = '/models/atlas/';
+type CutLayer = 'skin' | 'subcutaneous' | 'fascia';
+type CutMask = { canvas: HTMLCanvasElement; context: CanvasRenderingContext2D; texture: THREE.CanvasTexture; points: UvPoint[] };
+
+function paintCutMask(mask: CutMask, points: readonly UvPoint[], aperture: number) {
+  const { context, canvas } = mask;
+  context.clearRect(0, 0, canvas.width, canvas.height);
+  context.fillStyle = '#000';
+  context.fillRect(0, 0, canvas.width, canvas.height);
+  if (points.length > 1) {
+    context.strokeStyle = '#fff';
+    context.lineWidth = 10 + aperture * 125;
+    context.lineCap = 'round';
+    context.lineJoin = 'round';
+    context.beginPath();
+    points.forEach((point, index) => {
+      const x = point.u * canvas.width;
+      const y = (1 - point.v) * canvas.height;
+      if (index === 0) context.moveTo(x, y);
+      else context.lineTo(x, y);
+    });
+    context.stroke();
+  }
+  mask.texture.needsUpdate = true;
+}
 
 function createCurvedAbdominalPatch(
   zOffset: number,
   colorHex: number,
   rimColorHex: number,
   layerId: DissectionLayerId
-): { mesh: THREE.Mesh; uniforms: Record<string, THREE.IUniform> } {
+): { mesh: THREE.Mesh; uniforms: Record<string, THREE.IUniform>; mask: CutMask } {
   const width = 0.34;
   const height = 0.38;
   const geo = new THREE.PlaneGeometry(width, height, 48, 48);
@@ -46,10 +71,19 @@ function createCurvedAbdominalPatch(
   }
   geo.computeVertexNormals();
 
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 512;
+  const context = canvas.getContext('2d');
+  if (!context) throw new Error('2D canvas is required for the cutaway mask.');
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.NoColorSpace;
+  const mask: CutMask = { canvas, context, texture, points: [] };
+  paintCutMask(mask, [], 0);
+
   const uniforms: Record<string, THREE.IUniform> = {
     uColor: { value: new THREE.Color(colorHex) },
     uRimColor: { value: new THREE.Color(rimColorHex) },
-    uCutRadius: { value: 0.0 },
+    uCutMask: { value: texture },
     uOpacity: { value: 1.0 },
   };
 
@@ -70,28 +104,20 @@ function createCurvedAbdominalPatch(
     fragmentShader: /* glsl */ `
       uniform vec3 uColor;
       uniform vec3 uRimColor;
-      uniform float uCutRadius;
+      uniform sampler2D uCutMask;
       uniform float uOpacity;
       varying vec2 vUv;
       varying vec3 vNormal;
       void main() {
-        vec2 p = vUv - vec2(0.5, 0.49);
-        // Signed-distance vertical midline capsule opening
-        vec2 q = vec2(p.x, max(abs(p.y) - 0.16, 0.0));
-        float dist = length(q * vec2(1.0, 0.85));
-
-        if (uCutRadius > 0.005 && dist < uCutRadius) {
-          discard;
-        }
+        float cut = texture2D(uCutMask, vUv).r;
+        if (cut > 0.65) discard;
 
         vec3 lightDir = normalize(vec3(0.35, 0.55, 0.78));
         float ndl = max(dot(normalize(vNormal), lightDir), 0.25);
         vec3 base = uColor * (0.48 + 0.58 * ndl);
 
         // Subtle anatomical cut-edge rim highlight when incised
-        float edge = uCutRadius > 0.005
-          ? 1.0 - smoothstep(uCutRadius, uCutRadius + 0.022, dist)
-          : 0.0;
+        float edge = smoothstep(0.05, 0.6, cut);
         vec3 finalColor = mix(base, uRimColor, edge * 0.75);
 
         gl_FragColor = vec4(finalColor, uOpacity);
@@ -108,7 +134,7 @@ function createCurvedAbdominalPatch(
       : layerId === 'subcutaneous'
         ? 'Subcutaneous Adipose Tissue'
         : 'Superficial Fascia (Cutaway Plane)';
-  return { mesh, uniforms };
+  return { mesh, uniforms, mask };
 }
 
 function inferSideLabel(name: string): string {
@@ -131,6 +157,8 @@ export default function DissectionModule({ onExit }: { onExit?: () => void }) {
     Partial<Record<'skin' | 'subcutaneous' | 'fascia', Record<string, THREE.IUniform>>>
   >({});
   const patchMeshesRef = useRef<Partial<Record<'skin' | 'subcutaneous' | 'fascia', THREE.Mesh>>>({});
+  const patchMasksRef = useRef<Partial<Record<CutLayer, CutMask>>>({});
+  const cursorRef = useRef<HTMLDivElement | null>(null);
 
   const [state, setState] = useState<DissectionState>(() => createInitialDissectionState());
   const [stageState, setStageState] = useState(() => createStageState(DISSECTION_STAGES, Date.now()));
@@ -172,29 +200,24 @@ export default function DissectionModule({ onExit }: { onExit?: () => void }) {
 
   // Sync shader cutaway apertures, visibility, opacity & highlight state
   useEffect(() => {
-    const { incisionDepth, aperture, layerVisible, outerFadeOpacity, selectedMeshName } = state;
-
-    const skinCut = incisionDepth >= 1 ? 0.08 + aperture * 0.14 : 0;
-    const fatCut = incisionDepth >= 2 ? 0.065 + aperture * 0.125 : 0;
-    const fasciaCut = incisionDepth >= 3 ? 0.055 + aperture * 0.115 : 0;
+    const { aperture, layerVisible, outerFadeOpacity, selectedMeshName } = state;
 
     const applyPatch = (
       id: 'skin' | 'subcutaneous' | 'fascia',
-      cutRadius: number,
       visible: boolean
     ) => {
       const u = patchUniformsRef.current[id];
       const m = patchMeshesRef.current[id];
+      const mask = patchMasksRef.current[id];
       if (!u || !m) return;
-      u.uCutRadius.value = cutRadius;
-      u.uOpacity.value = outerFadeOpacity;
       u.uOpacity.value = outerFadeOpacity;
       m.visible = visible;
+      if (mask) paintCutMask(mask, mask.points, aperture);
     };
 
-    applyPatch('skin', skinCut, layerVisible.skin);
-    applyPatch('subcutaneous', fatCut, layerVisible.subcutaneous);
-    applyPatch('fascia', fasciaCut, layerVisible.fascia);
+    applyPatch('skin', layerVisible.skin);
+    applyPatch('subcutaneous', layerVisible.subcutaneous);
+    applyPatch('fascia', layerVisible.fascia);
 
     for (const mesh of atlasMeshesRef.current) {
       const layer = mesh.userData.dissectionLayer as DissectionLayerId;
@@ -244,6 +267,7 @@ export default function DissectionModule({ onExit }: { onExit?: () => void }) {
       subcutaneous: fat.uniforms,
       fascia: fascia.uniforms,
     };
+    patchMasksRef.current = { skin: skin.mask, subcutaneous: fat.mask, fascia: fascia.mask };
 
     const draco = new DRACOLoader();
     draco.setDecoderPath(ATLAS_PATH);
@@ -321,88 +345,157 @@ export default function DissectionModule({ onExit }: { onExit?: () => void }) {
       );
     });
 
-    // Raycast click handler on cutaway shells + exposed real atlas meshes
-    const onPointerDown = (event: PointerEvent) => {
-      if (event.button !== 0) return;
+    // Instrument strokes are captured in the UV space of the currently exposed practice plane.
+    const raycaster = new THREE.Raycaster();
+    const pointer = new THREE.Vector2();
+    let activeStroke: { layer: CutLayer; points: UvPoint[] } | null = null;
+    const setRay = (event: PointerEvent) => {
       const rect = handle.renderer.domElement.getBoundingClientRect();
-      const ndc = new THREE.Vector2(
+      pointer.set(
         ((event.clientX - rect.left) / rect.width) * 2 - 1,
         -((event.clientY - rect.top) / rect.height) * 2 + 1
       );
-      const raycaster = new THREE.Raycaster();
-      raycaster.setFromCamera(ndc, handle.camera);
-
+      raycaster.setFromCamera(pointer, handle.camera);
+      if (cursorRef.current) {
+        cursorRef.current.style.left = `${event.clientX - rect.left}px`;
+        cursorRef.current.style.top = `${event.clientY - rect.top}px`;
+        cursorRef.current.style.opacity = '1';
+      }
+    };
+    const currentPlane = (depth: number): CutLayer | null =>
+      depth === 0 ? 'skin' : depth === 1 ? 'subcutaneous' : depth === 2 ? 'fascia' : null;
+    const hitPlane = (layer: CutLayer): UvPoint | null => {
+      const mesh = patchMeshesRef.current[layer];
+      if (!mesh) return null;
+      const hit = raycaster.intersectObject(mesh, false)[0];
+      return hit?.uv ? { u: hit.uv.x, v: hit.uv.y } : null;
+    };
+    const completeCutStage = (depth: number, priorDepth: number) => {
+      if (depth <= priorDepth) return;
+      setStageState((previous) => {
+        const now = Date.now();
+        if (depth === 1) return completeSubTask(DISSECTION_STAGES, previous, 'stage-skin', 'cut-skin', now);
+        if (depth === 2) return completeSubTask(DISSECTION_STAGES, previous, 'stage-subcut', 'cut-fat', now);
+        return completeSubTask(DISSECTION_STAGES, previous, 'stage-subcut', 'cut-fascia', now);
+      });
+    };
+    const onPointerDown = (event: PointerEvent) => {
+      if (event.button !== 0) return;
+      setRay(event);
       const curr = stateRef.current;
-      const targets: THREE.Object3D[] = [...collectedMeshes];
-      if (curr.layerVisible.skin && curr.incisionDepth === 0 && patchMeshesRef.current.skin) {
-        targets.push(patchMeshesRef.current.skin);
-      } else if (
-        curr.layerVisible.subcutaneous &&
-        curr.incisionDepth === 1 &&
-        patchMeshesRef.current.subcutaneous
-      ) {
-        targets.push(patchMeshesRef.current.subcutaneous);
-      } else if (
-        curr.layerVisible.fascia &&
-        curr.incisionDepth === 2 &&
-        patchMeshesRef.current.fascia
-      ) {
-        targets.push(patchMeshesRef.current.fascia);
+      if (curr.activeTool !== 'scalpel' && curr.activeTool !== 'scissors') return;
+      const layer = currentPlane(curr.incisionDepth);
+      if (!layer) return;
+      const expected = layer === 'subcutaneous' ? 'scissors' : 'scalpel';
+      if (curr.activeTool !== expected) {
+        const next = applyToolToTissuePlane(curr, layer);
+        stateRef.current = next;
+        setState(next);
+        return;
+      }
+      const point = hitPlane(layer);
+      if (!point) return;
+      activeStroke = { layer, points: [point] };
+      handle.controls.enabled = false;
+      handle.renderer.domElement.setPointerCapture(event.pointerId);
+    };
+    const onPointerMove = (event: PointerEvent) => {
+      setRay(event);
+      if (!activeStroke) return;
+      const point = hitPlane(activeStroke.layer);
+      if (!point) return;
+      const prior = activeStroke.points[activeStroke.points.length - 1];
+      if (Math.hypot(point.u - prior.u, point.v - prior.v) < 0.003) return;
+      activeStroke.points.push(point);
+      const mask = patchMasksRef.current[activeStroke.layer];
+      if (mask) paintCutMask(mask, activeStroke.points, stateRef.current.aperture);
+    };
+    const onPointerUp = (event: PointerEvent) => {
+      if (event.button !== 0) return;
+      setRay(event);
+      if (activeStroke) {
+        const { layer, points } = activeStroke;
+        const mask = patchMasksRef.current[layer];
+        const valid = isValidTrainingStroke(points);
+        if (mask) {
+          mask.points = valid ? [...points] : [];
+          paintCutMask(mask, mask.points, stateRef.current.aperture);
+        }
+        if (valid) {
+          const prior = stateRef.current;
+          const next = applyToolToTissuePlane(prior, layer);
+          stateRef.current = next;
+          setState(next);
+          completeCutStage(next.incisionDepth, prior.incisionDepth);
+        } else {
+          setState((prior) => ({ ...prior, lastFeedback: { level: 'warn', text: 'Drag a longer, controlled line on the practice tissue. A tap does not make an incision.' } }));
+        }
+        activeStroke = null;
+        handle.controls.enabled = true;
+        if (handle.renderer.domElement.hasPointerCapture(event.pointerId)) handle.renderer.domElement.releasePointerCapture(event.pointerId);
+        return;
       }
 
-      const hits = raycaster.intersectObjects(targets, false).filter((h) => h.object.visible);
+      const curr = stateRef.current;
+      if (curr.activeTool === 'retractor') {
+        const hit = hitPlane('skin');
+        const incision = patchMasksRef.current.skin?.points ?? [];
+        if (!hit || distanceToStroke(hit, incision) > 0.16) {
+          setState((prior) => ({ ...prior, lastFeedback: { level: 'warn', text: 'Place the retractor on the incision opening.' } }));
+          return;
+        }
+        const next = applyToolToTissuePlane(curr, 'skin');
+        stateRef.current = next;
+        setState(next);
+        if (next.aperture > curr.aperture) {
+          setStageState((prior) => completeSubTask(DISSECTION_STAGES, prior, 'stage-retract', 'widen-window', Date.now()));
+        }
+        return;
+      }
+      if (curr.activeTool !== 'forceps' && curr.activeTool !== 'probe') return;
+      const hits = raycaster.intersectObjects(collectedMeshes, false).filter((hit) => hit.object.visible);
       if (hits.length === 0) return;
 
       const hitObj = hits[0].object;
       const hitLayer = hitObj.userData.dissectionLayer as DissectionLayerId;
       const hitName = hitObj.userData.structureName as string;
 
-      if (curr.activeTool === 'forceps' || curr.activeTool === 'probe') {
-        setState((prev) => recordStructureSelection(prev, hitName, hitLayer));
-        setStageState((prevSt) => {
-          const now = Date.now();
-          if (hitLayer === 'muscles') {
-            return completeSubTask(DISSECTION_STAGES, prevSt, 'stage-identify', 'identify-muscle', now);
-          }
-          if (
-            hitLayer === 'vessels' ||
-            hitLayer === 'nerves' ||
-            hitLayer === 'organs' ||
-            hitLayer === 'skeletal'
-          ) {
-            return completeSubTask(DISSECTION_STAGES, prevSt, 'stage-identify', 'identify-deep', now);
-          }
-          return prevSt;
-        });
-      } else {
-        const next = applyToolToTissuePlane(curr, hitLayer);
-        setState(next);
-        setStageState((prevSt) => {
-          const now = Date.now();
-          let updated = prevSt;
-          if (next.incisionDepth >= 1) {
-            updated = completeSubTask(DISSECTION_STAGES, updated, 'stage-skin', 'cut-skin', now);
-          }
-          if (next.incisionDepth >= 2) {
-            updated = completeSubTask(DISSECTION_STAGES, updated, 'stage-subcut', 'cut-fat', now);
-          }
-          if (next.incisionDepth >= 3) {
-            updated = completeSubTask(DISSECTION_STAGES, updated, 'stage-subcut', 'cut-fascia', now);
-          }
-          if (next.aperture > curr.aperture && curr.activeTool === 'retractor') {
-            updated = completeSubTask(DISSECTION_STAGES, updated, 'stage-retract', 'widen-window', now);
-          }
-          return updated;
-        });
-      }
+      setState((prior) => recordStructureSelection(prior, hitName, hitLayer));
+      setStageState((prior) => {
+        const now = Date.now();
+        if (hitLayer === 'muscles') return completeSubTask(DISSECTION_STAGES, prior, 'stage-identify', 'identify-muscle', now);
+        if (hitLayer === 'vessels' || hitLayer === 'nerves' || hitLayer === 'organs' || hitLayer === 'skeletal') {
+          return completeSubTask(DISSECTION_STAGES, prior, 'stage-identify', 'identify-deep', now);
+        }
+        return prior;
+      });
     };
-
-    handle.renderer.domElement.addEventListener('click', onPointerDown);
+    const onPointerCancel = () => {
+      if (activeStroke) {
+        const mask = patchMasksRef.current[activeStroke.layer];
+        if (mask) paintCutMask(mask, mask.points, stateRef.current.aperture);
+      }
+      activeStroke = null;
+      handle.controls.enabled = true;
+      if (cursorRef.current) cursorRef.current.style.opacity = '0';
+    };
+    const onPointerLeave = () => { if (!activeStroke && cursorRef.current) cursorRef.current.style.opacity = '0'; };
+    handle.renderer.domElement.addEventListener('pointerdown', onPointerDown);
+    handle.renderer.domElement.addEventListener('pointermove', onPointerMove);
+    handle.renderer.domElement.addEventListener('pointerup', onPointerUp);
+    handle.renderer.domElement.addEventListener('pointercancel', onPointerCancel);
+    handle.renderer.domElement.addEventListener('pointerleave', onPointerLeave);
     shellRef.current = handle;
 
     return () => {
       disposed = true;
-      handle.renderer.domElement.removeEventListener('click', onPointerDown);
+      handle.renderer.domElement.removeEventListener('pointerdown', onPointerDown);
+      handle.renderer.domElement.removeEventListener('pointermove', onPointerMove);
+      handle.renderer.domElement.removeEventListener('pointerup', onPointerUp);
+      handle.renderer.domElement.removeEventListener('pointercancel', onPointerCancel);
+      handle.renderer.domElement.removeEventListener('pointerleave', onPointerLeave);
+      Object.values(patchMasksRef.current).forEach((mask) => mask?.texture.dispose());
+      patchMasksRef.current = {};
       draco.dispose();
       atlasMeshesRef.current = [];
       handle.dispose();
@@ -410,22 +503,12 @@ export default function DissectionModule({ onExit }: { onExit?: () => void }) {
     };
   }, []);
 
-  const handleRevealNext = () => {
-    setState((prev) => {
-      const next = revealNextLayer(prev);
-      setStageState((prevSt) => {
-        const now = Date.now();
-        let st = prevSt;
-        if (next.incisionDepth >= 1) st = completeSubTask(DISSECTION_STAGES, st, 'stage-skin', 'cut-skin', now);
-        if (next.incisionDepth >= 2) st = completeSubTask(DISSECTION_STAGES, st, 'stage-subcut', 'cut-fat', now);
-        if (next.incisionDepth >= 3) st = completeSubTask(DISSECTION_STAGES, st, 'stage-subcut', 'cut-fascia', now);
-        return st;
-      });
-      return next;
-    });
-  };
-
   const handleResetAll = () => {
+    Object.values(patchMasksRef.current).forEach((mask) => {
+      if (!mask) return;
+      mask.points = [];
+      paintCutMask(mask, [], 0);
+    });
     setState(createInitialDissectionState());
     setStageState(resetStageState(DISSECTION_STAGES, Date.now()));
     shellRef.current?.resetCamera();
@@ -470,7 +553,7 @@ export default function DissectionModule({ onExit }: { onExit?: () => void }) {
                     : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
                 }`}
               >
-                <Scissors className="h-3.5 w-3.5" />
+                {tool.id === 'scalpel' ? <PenLine className="h-3.5 w-3.5" /> : tool.id === 'scissors' ? <Scissors className="h-3.5 w-3.5" /> : tool.id === 'retractor' ? <MoveHorizontal className="h-3.5 w-3.5" /> : tool.id === 'forceps' ? <Hand className="h-3.5 w-3.5" /> : <ScanSearch className="h-3.5 w-3.5" />}
                 <span>
                   {tool.shortcut}. {tool.label}
                 </span>
@@ -479,14 +562,7 @@ export default function DissectionModule({ onExit }: { onExit?: () => void }) {
           })}
         </div>
 
-        <button
-          type="button"
-          onClick={handleRevealNext}
-          className="inline-flex items-center gap-1.5 rounded-lg bg-[#EFF6FF] border border-blue-200 px-3 py-1.5 text-xs font-semibold text-[#1D4ED8] hover:bg-blue-100 cursor-pointer"
-        >
-          <Layers className="h-3.5 w-3.5" />
-          Reveal Next Layer
-        </button>
+        <span className="text-[11px] text-slate-500">Drag to cut · Click to inspect · Scroll to zoom</span>
       </div>
 
       {state.lastFeedback && (
@@ -526,12 +602,15 @@ export default function DissectionModule({ onExit }: { onExit?: () => void }) {
           ) : (
             <div
               ref={mountRef}
-              className="w-full h-[520px] cursor-crosshair"
+              className="w-full h-[520px] dissection-viewport"
               aria-label="Interactive 3D abdominal wall dissection viewport"
             />
           )}
+          <div ref={cursorRef} className={`dissection-tool-cursor tool-${state.activeTool}`} aria-hidden="true">
+            {state.activeTool === 'scalpel' ? <PenLine size={22} /> : state.activeTool === 'scissors' ? <Scissors size={22} /> : state.activeTool === 'retractor' ? <MoveHorizontal size={22} /> : state.activeTool === 'forceps' ? <Hand size={22} /> : <ScanSearch size={22} />}
+          </div>
           <div className="px-3 py-2 border-t border-slate-100 bg-slate-50 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500">
-            <span>Drag rotate · Scroll zoom · Click with active instrument</span>
+            <span>Drag on tissue with knife or scissors · Scroll zoom · Probe to inspect</span>
             <span>{meshCount} atlas meshes</span>
           </div>
         </div>

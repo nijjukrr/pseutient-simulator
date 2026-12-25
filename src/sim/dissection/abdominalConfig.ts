@@ -183,13 +183,13 @@ export const DISSECTION_TOOLS: readonly (SimToolMeta & { id: DissectionToolId })
     id: 'scalpel',
     label: 'Scalpel',
     shortcut: '1',
-    purpose: 'Make progressive midline incision through skin, subcutaneous fat, and fascia.',
+    purpose: 'Drag a controlled incision on skin, then open fascia after the scissors task.',
   },
   {
     id: 'scissors',
     label: 'Scissors',
     shortcut: '2',
-    purpose: 'Open and dissect subcutaneous fat or fascial plane after skin incision.',
+    purpose: 'Drag along the exposed subcutaneous practice plane after the skin opening.',
   },
   {
     id: 'retractor',
@@ -216,21 +216,21 @@ export const DISSECTION_STAGES: readonly SimStageDef[] = [
     id: 'stage-skin',
     order: 1,
     title: 'Incise anterior abdominal skin',
-    goal: 'Use the Scalpel on the skin surface to create the initial midline opening.',
+    goal: 'Drag the Scalpel along the practice skin surface to create a visible opening.',
     teachingNote: 'A controlled midline incision minimizes transection of major abdominal wall muscles.',
     subTasks: [
-      { id: 'cut-skin', label: 'Incise skin layer with Scalpel', hint: 'Select Scalpel (1) and click the abdominal skin surface.' },
+      { id: 'cut-skin', label: 'Trace a skin opening with Scalpel', hint: 'Select Scalpel (1). Press and drag a line down the centre of the skin plane.' },
     ],
   },
   {
     id: 'stage-subcut',
     order: 2,
     title: 'Dissect subcutaneous fat & fascia',
-    goal: 'Open the subcutaneous adipose plane and anterior fascia to reach the muscle wall.',
+    goal: 'Use Scissors on the exposed subcutaneous plane, then Scalpel on the fascia plane.',
     teachingNote: 'Deep to subcutaneous fat lies the investing fascia and anterior rectus sheath.',
     subTasks: [
-      { id: 'cut-fat', label: 'Open subcutaneous tissue (Scalpel or Scissors)', hint: 'Click the exposed fat layer with Scalpel or Scissors.' },
-      { id: 'cut-fascia', label: 'Open superficial fascia layer', hint: 'Click again with Scalpel/Scissors or use Reveal Next Layer.' },
+      { id: 'cut-fat', label: 'Open subcutaneous practice plane with Scissors', hint: 'Select Scissors (2) and drag along the exposed yellow plane.' },
+      { id: 'cut-fascia', label: 'Open fascia practice plane with Scalpel', hint: 'Select Scalpel (1) and trace the exposed fascia plane.' },
     ],
   },
   {
